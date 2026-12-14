@@ -183,14 +183,6 @@ export function mountAnalyzer<T extends Snapshot = Snapshot>(root: HTMLElement, 
     }
   }
 
-  // Keep the private job fragment intact when jumping to a result.
-  for (const shortcut of root.querySelectorAll<HTMLButtonElement>('[data-result-target]')) {
-    listen(shortcut, 'click', () => {
-      const heading = el(shortcut.dataset.resultTarget!);
-      heading.focus({ preventScroll: true });
-      heading.scrollIntoView({ block: 'start' });
-    });
-  }
   listen(start, 'click', () => { void startLive(); });
   listen(stop, 'click', () => { stopActivity(); if (spectrum) updateMeasurements(root, spectrum); });
   listen(file, 'change', () => { const selected = file.files?.[0]; file.value = ''; if (selected) void importClip(selected, selected.name); });
