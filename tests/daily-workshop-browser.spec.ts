@@ -132,19 +132,32 @@ test('handover and navigation resolve the completed vehicle for a returning cust
   await page.getByRole('combobox',{name:'Status',exact:true}).selectOption('Complete');
   await button(page,'Save Work Order').click();
   await page.locator('#continue-qc').click();
-  for (const row of await page.locator('select[name^="qccheck:"]').all()) await row.selectOption('Pass');
+  const checks = page.locator('select[name^="qccheck:"]');
+  await expect(checks).toHaveCount(5);
+  for (const row of await checks.all()) await row.selectOption('Pass');
   await page.getByLabel('Final status').selectOption('Ready for handover');
   await page.getByLabel('Recipient *').fill('Synthetic Daily');
   await page.getByLabel('Staff member handing over *').fill('Demo');
   await page.getByLabel('Handover date *').fill('2026-12-14');
   await page.getByLabel('Handover time *').fill('09:30');
   await button(page,'Complete job').click();
+  await expect(page.locator('#job-completed')).toBeVisible();
   const viaTab = await page.locator('[data-step-link="service-history"]').getAttribute('href');
+  expect(viaTab).toMatch(/service-history\/#job=.+/);
+  await expect(page.locator('#completed-history')).toHaveAttribute('href',viaTab!);
+  await page.reload();
+  await expect(page.locator('#job-completed')).toBeVisible();
   await expect(page.locator('#completed-history')).toHaveAttribute('href',viaTab!);
   await page.locator('#completed-history').click();
   await expect(page.locator('#history-content')).toContainText('WG-DAILY-B');
   await expect(page.locator('#history-content')).not.toContainText('WG-DAILY-A');
   await expect(page.locator('#history-content')).not.toContainText('Not recorded km');
+  await page.goto(base+'queue/');
+  const card = page.locator('.queue-job').filter({hasText:'WG-DAILY-B'});
+  await expect(card.getByRole('link',{name:/Billing/})).toHaveAttribute('href',viaTab!.replace('service-history','billing'));
+  await card.getByRole('link',{name:'View Service History'}).click();
+  await expect(page.locator('#history-content')).toContainText('WG-DAILY-B');
+  await expect(page.locator('#history-content')).not.toContainText('WG-DAILY-A');
 });
 
 test('daily actions are above the fold at small, phone and desktop sizes', async ({page},info)=>{
