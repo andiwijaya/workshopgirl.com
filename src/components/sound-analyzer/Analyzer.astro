@@ -30,9 +30,9 @@ const engine = mode === 'engine';
   <div class="measurement-actions">
     <p class="small">{engine ? 'Save A and B live or from files. Attach a summary to a job to keep it without audio.' : 'Stop live analysis or open a file, then save A. Repeat for B with the same settings.'} Reloading clears A/B.</p>
     <div class="controls">
-      <button type="button" data-result-target="compare-heading">Compare A/B</button>
-      {engine && <button type="button" data-result-target="attachment-heading">Attach to job</button>}
-      {engine && <button type="button" data-result-target="quality-heading">Quality &amp; export</button>}
+      <button type="button" disabled data-result-target="compare-heading">Compare A/B</button>
+      {engine && <button type="button" disabled data-result-target="attachment-heading">Attach to job</button>}
+      {engine && <button type="button" disabled data-result-target="quality-heading">Quality &amp; export</button>}
     </div>
   </div>
   <div class="chart-grid">
@@ -48,6 +48,17 @@ const engine = mode === 'engine';
 <script>
   import { mountAnalyzer } from './controller';
   const root = document.querySelector<HTMLElement>('#sound-analyzer');
+  // Navigation is ready before the lazy engine bundle. Keep the local job
+  // fragment intact when moving focus to a result.
+  for (const button of root?.querySelectorAll<HTMLButtonElement>('[data-result-target]') ?? []) {
+    const heading = document.getElementById(button.dataset.resultTarget!);
+    if (!heading) continue;
+    button.addEventListener('click', () => {
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: 'start' });
+    });
+    button.disabled = false;
+  }
   if (root?.dataset.mode === 'engine') {
     void import('../engine-analyzer/controller').then(({ mountEngineAnalyzer }) => mountEngineAnalyzer(root));
   } else if (root) mountAnalyzer(root);

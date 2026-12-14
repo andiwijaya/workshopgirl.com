@@ -42,14 +42,30 @@ test('Start and resume are in view and every tool fits the phone', async ({ page
 
 test('Result shortcuts move keyboard focus without replacing the private job fragment', async ({page})=>{
   for (const tool of ['sound-analyzer','engine-sound-analyzer']) {
-    await page.goto('/tools/'+tool+'/#job=daily-synthetic');
-    const shortcuts = page.locator('[data-result-target]');
-    await expect(shortcuts).toHaveCount(tool==='sound-analyzer'?1:3);
-    for (const button of await shortcuts.all()) {
-      const id = await button.getAttribute('data-result-target');
-      await button.press('Enter');
-      await expect(page.locator('#'+id)).toBeFocused();
-      await expect(page).toHaveURL(/#job=daily-synthetic$/);
+    // Hold the lazy engine bundle until all shortcuts have worked. An early
+    // Enter must work even if the audio module has not arrived yet.
+    const engine = tool === 'engine-sound-analyzer';
+    const engineBundle = /\/_astro\/controller\.[\w-]+\.js$/;
+    let release = () => {};
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    if (engine) await page.route(engineBundle, async route => {
+      await pending;
+      await route.continue();
+    });
+    try {
+      const requested = engine ? page.waitForRequest(engineBundle) : undefined;
+      await page.goto('/tools/'+tool+'/#job=daily-synthetic',{waitUntil:'domcontentloaded'});
+      await requested;
+      const shortcuts = page.locator('[data-result-target]');
+      await expect(shortcuts).toHaveCount(engine?3:1);
+      for (const button of await shortcuts.all()) {
+        const id = await button.getAttribute('data-result-target');
+        await button.press('Enter');
+        await expect(page.locator('#'+id)).toBeFocused();
+        await expect(page).toHaveURL(/#job=daily-synthetic$/);
+      }
+    } finally {
+      release();
     }
   }
 });
