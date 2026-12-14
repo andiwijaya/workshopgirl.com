@@ -21,6 +21,7 @@ export function mountPartsInventory(root:HTMLElement,store:WorkshopStore):void {
   catch { Object.assign(store,structuredClone(lastSaved));text(root,'Browser storage is unavailable. Your latest change was not saved.');return false; }
  };
  const render=()=>{
+  if (store.parts.length) root.querySelector<HTMLElement>('#workshop-empty')!.hidden = true;
   const q=$<HTMLInputElement>(root,'#part-search').value.trim().toLocaleLowerCase(),filter=$<HTMLSelectElement>(root,'#part-filter').value,sort=$<HTMLSelectElement>(root,'#part-sort').value;
   let parts=store.parts.filter(p=>(filter==='inactive'?!p.active:p.active)&&(!q||[p.name,p.sku,p.category,p.location].some(x=>x.toLocaleLowerCase().includes(q)))&&(filter==='low'?stockState(store,p)==='Low Stock':filter==='out'?stockState(store,p)==='Out of Stock':true));
   parts.sort((a,b)=>sort==='stock'?partBalance(store,a.id)-partBalance(store,b.id):sort==='recent'?b.updatedAt.localeCompare(a.updatedAt):a.name.localeCompare(b.name));

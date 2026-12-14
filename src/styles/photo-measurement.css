@@ -2,3 +2,10 @@
 @media(max-width:900px){.photo-workspace{grid-template-columns:1fr}.photo-settings{border-left:0;border-top:1px solid var(--line);padding-left:0;padding-top:10px}.photo-settings details{margin-top:15px}.photo-stage canvas{height:420px}}
 .photo-lab button[aria-pressed=true]:hover,.photo-export button:first-child:hover:not(:disabled){background:#78153d;color:white}
 @media(max-width:520px){.photo-lab{padding:12px;margin-left:-12px;margin-right:-12px}.photo-stage canvas{height:360px}.photo-controls{gap:8px}.photo-controls>label{flex-basis:130px}.photo-toolbar{gap:6px}.photo-toolbar button{padding:10px}.photo-open{padding:12px}}
+.photo-settings h2:first-child{margin-top:0}
+.photo-view details summary{display:flex;align-items:center;min-height:44px;cursor:pointer;text-decoration:underline}
+.scale-fields{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:end;gap:10px}
+#photo-reference{width:100%;background:var(--ink);color:white}
+#photo-reference:hover:not(:disabled){background:#9b1d50}
+#photo-known,#photo-export-heading{scroll-margin-block:130px}
+@media(max-width:900px){.photo-workspace{gap:8px}.photo-view #photo-pending{margin:4px 0}.photo-settings{padding-top:16px}}

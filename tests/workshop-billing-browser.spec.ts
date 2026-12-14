@@ -9,7 +9,14 @@ function readyStore(){
 async function openBilling(page:import('@playwright/test').Page){await page.addInitScript(({key,store})=>{if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(store));window.print=()=>{};},{key:storageKey,store:readyStore()});await page.goto('/tools/workshop/billing/');await expect(page.getByRole('heading',{name:'Workshop billing.'})).toBeVisible();}
 
 test('normal Billing flow saves Invoice, partial Payments, derived balance and printable receipts',async({page})=>{
-  page.on('dialog',dialog=>dialog.accept());await openBilling(page);await expect(page.getByText(/Ready for Pickup/).first()).toBeVisible();await page.getByRole('button',{name:'Create Draft'}).click();
+  page.on('dialog',dialog=>dialog.accept());await openBilling(page);
+  await expect(page.locator('#workshop-empty')).toBeVisible();
+  for (const field of ['Search invoices by number, customer, plate, vehicle or job', 'Filter invoices']) {
+    const box = await page.getByLabel(field,{exact:true}).boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
+  await expect(page.getByText(/Ready for Pickup/).first()).toBeVisible();await page.getByRole('button',{name:'Create Draft'}).click();
+  await expect(page.locator('#workshop-empty')).toBeHidden();
   const prices=page.getByLabel('Selling price per unit (Rp)');await expect(prices).toHaveCount(2);await prices.nth(0).fill('4500000');await prices.nth(1).fill('250000');const confirmations=page.getByLabel('I confirm this customer selling price');await confirmations.nth(0).check();await confirmations.nth(1).check();
   await page.getByRole('button',{name:'Issue Invoice'}).click();await expect(page.getByText(/INV-\d{8}-\d{4} · Issued/)).toBeVisible();await expect(page.getByText('Payment status: Unpaid')).toBeVisible();await expect(page.locator('.billing-total-row.grand strong')).toHaveText('Rp 5.000.000');
   const paymentAmount=page.getByLabel('Amount (whole Rp)');await paymentAmount.fill('2000000');await page.getByRole('button',{name:'Save Payment'}).click();await expect(page.locator('.billing-financial-status')).toContainText('Partially Paid');await expect(page.locator('.billing-financial-status')).toContainText('Outstanding Rp 3.000.000');

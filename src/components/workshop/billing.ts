@@ -26,6 +26,7 @@ export function mountBilling(root:HTMLElement,initial:WorkshopStore):void {
   const input=(type:string,value:string,attrs:Record<string,string>={}):HTMLInputElement=>{const node=document.createElement('input');node.type=type;node.value=value;for(const [key,val]of Object.entries(attrs))node.setAttribute(key,val);return node;};
   const button=(text:string,action:()=>void,kind='secondary'):HTMLButtonElement=>{const node=document.createElement('button');node.type='button';node.className=kind==='danger'?'button-danger':kind==='primary'?'':'button-secondary';node.textContent=text;node.addEventListener('click',action);return node;};
   function render():void {
+    if (store.invoices.length) root.querySelector<HTMLElement>('#workshop-empty')!.hidden = true;
     const invoice=selected();if(invoice)selectWorkshopJob(root,invoice.jobId);
     renderSummary();renderJobs();renderInvoices();renderDetail();
   }
@@ -60,7 +61,7 @@ export function mountBilling(root:HTMLElement,initial:WorkshopStore):void {
     if(invoice.status==='Draft')renderDraft(invoice,job);else renderIssued(invoice,job);
   }
   function renderDraft(invoice:WorkshopInvoice,job:WorkshopJob):void {
-    const note=make('p','billing-notice','Draft references may be refreshed. Enter and confirm every customer selling price before issue. Inspection estimate amounts and inventory unit costs are not final selling prices. Drafts are not customer invoices.');detail.append(note);
+    const note=make('p','billing-notice','Review the actual work and parts. Enter and confirm each selling price before issue. Your estimate and stock costs are references only. This draft is not an issued invoice.');detail.append(note);
     if(invoice.cancelledBillingReason)detail.append(make('p','billing-exception-note',`Cancelled-job billing reason: ${invoice.cancelledBillingReason}`));
     if(invoice.replacesInvoiceId){const prior=store.invoices.find(item=>item.invoiceId===invoice.replacesInvoiceId);detail.append(make('p','billing-notice',`Replacement for ${prior?.invoiceNumber??prior?.invoiceId??'previous Void Invoice'}.`));}
     if(draftNeedsRefresh(store,job,invoice)){const warning=make('p','field-error','Operational data changed since this Draft was created. Refresh / reconcile it before Issue.');warning.setAttribute('role','alert');detail.append(warning);}
@@ -79,7 +80,12 @@ export function mountBilling(root:HTMLElement,initial:WorkshopStore):void {
   }
   function parseQty(value:string):number {const n=Number(value),scaled=Math.round(n*QUANTITY_SCALE);if(!Number.isFinite(n)||n<=0||!Number.isSafeInteger(scaled)||Math.abs(n*QUANTITY_SCALE-scaled)>1e-8)throw new Error('Quantity must be greater than zero with up to three decimal places.');return scaled;}
   function renderLine(line:WorkshopInvoiceLine,invoice:WorkshopInvoice):HTMLElement {
-    const article=make('article','billing-line');article.dataset.lineId=line.lineId;const title=make('div','billing-line-title');title.append(make('strong',undefined,line.sourceType.replaceAll('_',' ')),make('span',undefined,line.sourceId?`Source · ${line.sourceId}`:'Manual entry'));article.append(title);
+    const article=make('article','billing-line');article.dataset.lineId=line.lineId;const title=make('div','billing-line-title');title.append(make('strong',undefined,line.sourceType.replaceAll('_',' ')),make('span',undefined,line.sourceId?'From this job':'Manual entry'));article.append(title);
+    if (line.sourceId) {
+      const source = make('details', 'billing-source');
+      source.append(make('summary', undefined, 'Source reference'), make('code', undefined, line.sourceId));
+      article.append(source);
+    }
     const desc=input('text',line.description,{maxlength:'160'});desc.id=controlId();desc.addEventListener('change',()=>saveMutation(()=>updateDraftLine(invoice,line.lineId,{description:desc.value,priceConfirmed:false}),false));article.append(label('Description',desc));
     const grid=make('div','billing-form-grid');const quantity=input('number',formatQuantity(line.quantityMilli),{min:'0.001',step:'0.001'});quantity.id=controlId();quantity.addEventListener('change',()=>saveMutation(()=>updateDraftLine(invoice,line.lineId,{quantityMilli:parseQty(quantity.value)}),false));grid.append(label('Quantity',quantity));
     const unit=input('text',line.unit,{maxlength:'32'});unit.id=controlId();unit.addEventListener('change',()=>saveMutation(()=>updateDraftLine(invoice,line.lineId,{unit:unit.value}),false));grid.append(label('Unit',unit));

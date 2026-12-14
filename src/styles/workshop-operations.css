@@ -1,15 +1,28 @@
+html { background:#f7f4ef; font-family:'DM Sans',Arial,sans-serif; color:#211e1c; }
+body { margin:0; }
 .workshop-page [hidden] { display:none!important; }
 .skip-link { background:#171717; border:2px solid #fff; color:#fff; font-weight:700; left:8px; padding:12px 16px; position:absolute; top:8px; transform:translateY(calc(-100% - 16px)); z-index:1000; }
 .skip-link:focus,.skip-link:focus-visible { outline:3px solid #1769aa; outline-offset:3px; transform:translateY(0); }
 .workshop-page { color:#171717; margin:0 auto; max-width:1120px; padding:18px 5vw 70px; }
 .workshop-page * { box-sizing:border-box; }
-.workshop-hero { border-bottom:1px solid #ded8d0; padding:18px 0 24px; }
+.workshop-hero {display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto;gap:6px 18px}
+.workshop-hero .eyebrow { grid-column:1/-1; }
+.module-help {font-size:.9rem;max-width:100%}
+.module-help[open] {grid-column:1/-1}
+.module-help summary,.secondary-fields summary,.inspection-group summary {min-height:44px;cursor:pointer;padding:12px 0;font-weight:650;color:#93214d}
+.module-help p {margin:0;color:#544b46;line-height:1.55;max-width:65ch}
 .workshop-hero .eyebrow { color:#655f59; font-size:.86rem; text-decoration:none; }
-.operation-label { color:#b92460; font-size:.78rem; font-weight:800; letter-spacing:.11em; margin:24px 0 8px; text-transform:uppercase; }
-.workshop-hero h1 { font-family:'Space Grotesk',sans-serif; font-size:clamp(2.4rem,7vw,4.5rem); letter-spacing:-.065em; line-height:1.03; margin:0 0 12px; overflow-wrap:anywhere; }
+.workshop-hero h1 { font-family:'Space Grotesk',sans-serif; font-size:clamp(1.85rem,4.3vw,3.1rem); letter-spacing:-.05em; line-height:1.05; margin:0; overflow-wrap:anywhere; }
 .workshop-hero>p:not(.operation-label) { color:#655f59; line-height:1.65; max-width:720px; }
-.workshop-hero .tool-share { margin-top:20px; }
-.workshop-steps { display:block; margin:18px 0 24px; }
+
+.workshop-steps { display:grid;gap:6px;margin:16px 0 10px;min-width:0 }
+.workshop-steps .workflow-label {position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
+.workshop-steps nav {min-width:0}
+.workshop-steps .workshop-step-group a {border-radius:8px;font-size:.9rem;font-weight:600;padding:7px 10px;line-height:1.25}
+.workshop-steps .workshop-step-group a.is-current {background:#211e1c;color:white;border-color:#211e1c}
+.workshop-steps .workshop-step-group a:hover:not(.is-current) {background:#fce3ee;color:#6e1637}
+.workshop-steps .workshop-step-group a.is-current span {background:#ad2357}
+.workshop-page :focus-visible{outline:3px solid #1769aa;outline-offset:2px}
 .workshop-step-group { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr)); gap:8px; }
 .workflow-label { color:#655f59; font-size:.8rem; font-weight:700; margin:16px 0 8px; }
 .workshop-steps a { align-items:center; background:#fffaf4; border:1px solid #ded8d0; color:#514a45; display:flex; gap:9px; min-height:48px; min-width:0; padding:8px 10px; text-decoration:none; }
@@ -24,7 +37,9 @@
 .job-context-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
 .job-context-grid p { margin:0; min-width:0; overflow-wrap:anywhere; }
 .job-context-grid strong { display:block; font-size:.72rem; letter-spacing:.06em; margin-bottom:4px; text-transform:uppercase; }
-.workshop-job-picker ul { display:grid; gap:8px; list-style:none; margin:0; padding:0; }
+.workshop-job-picker { padding:4px 16px; }
+.job-choices summary { min-height:44px; cursor:pointer; font-weight:700; padding:12px 0; }
+.job-choices[open] { max-height:50vh; overflow-y:auto; padding:0 6px; }
 .workshop-job-picker a { color:#983256; display:block; min-height:44px; overflow-wrap:anywhere; padding:11px 0; }
 .workshop-card { margin-top:18px; }
 .workshop-card h2 { margin-bottom:7px; }
@@ -64,13 +79,13 @@
 .estimate-summary p { display:flex; gap:15px; justify-content:space-between; margin:0; overflow-wrap:anywhere; }
 .estimate-summary p:last-child { border-top:1px solid #bdb5ac; font-weight:800; padding-top:9px; }
 .button-row,.workshop-page-actions { align-items:center; display:flex; flex-wrap:wrap; gap:10px; margin:18px 0; }
-.workshop-page button,.button-link { align-items:center; background:#e53b7d; border:1px solid #e53b7d; color:white; cursor:pointer; display:inline-flex; font:600 .9rem 'DM Sans',sans-serif; justify-content:center; min-height:46px; padding:10px 15px; text-decoration:none; }
+.workshop-page button,.button-link { align-items:center; background:#ad2357; border:1px solid #ad2357; color:white; cursor:pointer; display:inline-flex; font:600 .9rem 'DM Sans',sans-serif; justify-content:center; min-height:46px; padding:10px 15px; text-decoration:none; }
 .workshop-page button:disabled { cursor:not-allowed; opacity:.55; }
 .workshop-page .button-secondary,.button-link.button-secondary { background:transparent; border-color:#171717; color:#171717; }
 .workshop-page .button-danger { background:transparent; border-color:#9d342e; color:#9d342e; min-height:40px; padding:7px 10px; }
 .workflow-next { background:#fce9f0; border:1px solid #edb6ca; margin-top:18px; padding:18px; }
 .workflow-next h2 { font-family:'Space Grotesk',sans-serif; font-size:1.2rem; margin:0 0 8px; }
-.workflow-next a { color:#92254e; display:inline-flex; font-weight:700; min-height:44px; align-items:center; }
+.workflow-next a:not(.button-link) { color:#92254e; display:inline-flex; font-weight:700; min-height:44px; align-items:center; }
 .field-error { color:#a82d25; font-size:.85rem; margin:0; }
 .print-sheet { background:white; color:#171717; display:none; margin:0 auto; max-width:190mm; padding:16mm; }
 .print-sheet.is-preview { display:block; }
@@ -83,7 +98,8 @@
 .print-line { border-bottom:1px solid #ddd; line-height:1.5; overflow-wrap:anywhere; padding:8px 0; white-space:pre-wrap; }
 .print-warning { border:1px solid #a82d25; margin:12px 0; padding:10px; }
 .queue-dashboard { min-width:0; }
-.queue-summary { display:flex; flex-wrap:wrap; gap:8px; margin:18px 0; }
+.queue-summary { display:flex; gap:8px; margin:12px 0; overflow-x:auto; padding:4px; }
+.queue-summary .queue-count { flex:none; }
 .queue-count { background:#fffaf4!important; border:1px solid #bdb5ac!important; color:#171717!important; min-height:44px!important; }
 .queue-count[aria-pressed="true"] { border-color:#171717!important; box-shadow:inset 0 -3px #e53b7d; font-weight:800!important; }
 .queue-toolbar { align-items:end; background:#fffaf4; border:1px solid #ded8d0; display:grid; gap:12px; grid-template-columns:minmax(0,2fr) minmax(170px,1fr) minmax(170px,1fr); margin:16px 0; padding:16px; }
@@ -177,3 +193,53 @@
 .job-progress{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px;padding-left:22px;margin:12px 0}
 .job-progress li{padding:4px;overflow-wrap:anywhere}
 .job-progress a{display:block;min-height:44px;padding:10px;border:1px solid #d8dde5;border-radius:8px}
+
+#unsaved-work { width:min(440px,90vw); border:1px solid #ddcfc5; padding:24px; border-radius:16px; color:#231f1d; background:#fffaf4; }
+#unsaved-work::backdrop { background:rgb(23 18 15 / 48%); }
+#unsaved-work h2 { margin-top:0; }
+#work-dirty { color:#865009; margin:0; font-weight:700; }
+#next-work-order [hidden] {display:none;}
+
+.workshop-page button,.workshop-page .button-link{border-radius:7px}
+.workshop-page .workflow-next .button-link:not(.button-secondary) {color:white}
+.workshop-card,.workshop-job-context,.workshop-job-picker,.queue-toolbar,.queue-job,.parts-card,.billing-detail,.billing-jobs-panel,.billing-sidebar {border-radius:12px}
+.workshop-page .local-storage-note {margin:8px 0 14px;font-size:.83rem;line-height:1.45;color:#655b55}
+.workshop-page .workshop-job-context {margin:12px 0;padding:14px 16px;line-height:1.45}
+.workshop-job-context .button-row {margin:6px 0 0;gap:14px;flex-wrap:wrap}
+.workshop-job-context .button-row a {width:auto;flex:0 1 auto;min-height:40px;padding:6px 0;font-size:.85rem;background:transparent;border:0;color:#93214d;text-decoration:underline;text-underline-offset:3px}
+.workshop-job-context p {margin:0 0 10px}
+.job-progress {margin:10px 0 0;padding-left:0;list-style:none}
+.job-progress li {padding:0}
+.job-progress a {color:#433631;line-height:1.35;text-decoration:none;font-size:.88rem;background:white}
+.job-progress [aria-current] {border-color:#ad2357;font-weight:bold}
+.inspection-progress {display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:12px 0;font-size:.88rem}
+.inspection-progress a {color:#91234e;padding:10px 0}
+.inspection-group {padding:2px 12px;background:#fff;border:1px solid #e1d9d3;margin:8px 0;border-radius:8px}
+.inspection-group summary {font-weight:700}
+#estimate-progress {font-size:.9rem;line-height:1.5}
+#intake-form .secondary-fields {border-top:1px solid #e1d9d3}
+#intake-form .secondary-fields summary {font-size:.9rem}
+.workshop-form input[type=checkbox] {min-height:22px;width:22px;accent-color:#ad2357}
+@media (max-width:1000px) {
+  .workshop-page {padding-top:4px}
+  .workshop-steps .workshop-step-group,.job-progress {display:flex;overflow-x:auto;gap:6px;padding:4px;scrollbar-width:thin}
+  .workshop-steps {grid-template-columns:minmax(0,1fr);gap:0;margin:8px 0}
+  .workshop-steps .workshop-step-group a,.job-progress li {flex:none;white-space:nowrap}
+  .workshop-steps .workshop-step-group a {align-items:center;min-height:44px;font-size:.84rem;padding:7px 11px;gap:6px}
+  .workshop-steps a span {flex-basis:22px;width:22px;height:22px}
+  .workshop-job-context .button-row {gap:8px 13px}
+  .workshop-page .workshop-job-context {padding:12px;font-size:.9rem}
+  .workshop-card {padding:14px}
+}
+@media (max-width:540px) {
+  .workshop-hero {display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px}
+  .workshop-hero h1 {order:2;width:100%}
+  .workshop-hero .eyebrow {font-size:.8rem}
+  .module-help {font-size:.8rem}
+  .module-help[open] {width:100%;padding-bottom:8px}
+  .job-progress {margin-top:5px}
+  .workshop-page .queue-toolbar {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .queue-search-label {grid-column:1/-1}
+  .workshop-page .queue-toolbar select {width:100%;text-overflow:ellipsis;appearance:none;background-image:linear-gradient(45deg,transparent 50%,#554b44 50%),linear-gradient(135deg,#554b44 50%,transparent 50%);background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:22px}
+}
+@media print { .workshop-page .module-help, #unsaved-work {display:none!important} }

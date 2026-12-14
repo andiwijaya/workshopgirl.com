@@ -6,6 +6,7 @@ test('Local workshop entry resumes actual jobs and offers useful empty states at
   await expect(page.locator('#resume-jobs')).toContainText('No active local jobs');
   await expect(page.locator('[data-local-count="active"]')).toHaveText('0');
   await page.getByRole('link', { name: 'Start a Workshop Job', exact: true }).click();
+  await expect(page.locator('#main[data-workshop-step="intake"]')).toHaveAttribute('data-workshop-mounted', 'true');
   await page.getByLabel('Name *').fill('Synthetic Cohesion'); await page.getByLabel('License plate *').fill('QA-COHESION');
   await page.getByRole('button', { name: 'Save intake', exact: true }).click();
   await expect(page.locator('.job-progress')).toContainText('Intake: Recorded');
@@ -28,6 +29,7 @@ test('Local workshop entry resumes actual jobs and offers useful empty states at
     await page.goto(`/tools/workshop/${route}/`);
     await expect(page.locator('#workshop-empty')).toBeVisible();
     await expect(page.locator('.local-storage-note')).toContainText('no server backup');
-    await expect(page.locator('#workshop-empty a')).toHaveAttribute('href', '/tools/workshop/vehicle-intake/');
+    const action: Record<string,string> = {'parts-inventory':'#part-form', 'procurement':'/tools/workshop/parts-inventory/', billing:'#billing-jobs-heading'};
+    await expect(page.locator('#workshop-empty a')).toHaveAttribute('href', action[route] ?? '/tools/workshop/vehicle-intake/');
   }
 });
