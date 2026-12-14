@@ -104,6 +104,8 @@ function mount(root:HTMLElement){
   async function exportPNG(){if(!image||busy)return;const token=++generation;busy=true;message('Rendering annotated PNG locally…');refresh();const out=document.createElement('canvas');out.width=image.width;out.height=image.height;const context=out.getContext('2d')!;context.drawImage(image,0,0);drawMarks(context,history.state,displayUnit(),{scale:1,x:0,y:0},'',undefined,true);
     try{const blob=await new Promise<Blob>((resolve,reject)=>out.toBlob(blob=>blob?resolve(blob):reject(new Error('PNG export failed. Try a smaller image.')),'image/png'));if(token===generation){download(blob,'png');message('Annotated PNG exported at the full working-image size.');}}catch(error){if(token===generation)message(String(error),true);}finally{out.width=1;out.height=1;if(token===generation){busy=false;refresh();}}}
   modeInput.addEventListener('change',()=>setMode(modeInput.value as Mode));unitInput.addEventListener('change',refresh);
+  el('to-scale').addEventListener('click',()=>el('known').focus());
+  el('to-export').addEventListener('click',()=>el('export-heading').focus());
   el('reference').addEventListener('click',()=>guard(applyReference));el('finish').addEventListener('click',()=>guard(finish));el('correct').addEventListener('click',()=>void correct());el('cancel').addEventListener('click',cancel);
   el('clear-scale').addEventListener('click',()=>guard(()=>{commit({...history.state,calibration:null});message('Calibration cleared. Existing lengths and areas now show uncalibrated.');}));
   el('undo').addEventListener('click',()=>{history.undo();pending=[];selected='';refresh();});el('redo').addEventListener('click',()=>{history.redo();pending=[];selected='';refresh();});el('delete').addEventListener('click',()=>guard(deleteSelected));
@@ -128,7 +130,11 @@ function mount(root:HTMLElement){
     }return null;
   }
   canvas.addEventListener('wheel',event=>{if(!image||busy)return;event.preventDefault();view=zoomAt(view,local(event),Math.exp(-Math.max(-100,Math.min(100,event.deltaY))*.002));redraw();},{passive:false});
-  canvas.addEventListener('pointerdown',event=>{if(!image||busy)return;event.preventDefault();canvas.focus();if(event.isTrusted)canvas.setPointerCapture(event.pointerId);const p=local(event);pointers.set(event.pointerId,p);
+  canvas.addEventListener('pointerdown',event=>{if(!image||busy)return;event.preventDefault();
+    // A focus scroll would move the canvas between the two pinch contacts.
+    const p=local(event);
+    canvas.focus({preventScroll:true});
+    if(event.isTrusted)canvas.setPointerCapture(event.pointerId);pointers.set(event.pointerId,p);
     if(pointers.size===2){if(drag)history.state=drag.before;drag=null;const [a,b]=[...pointers.values()];pinch={distance:distance(a,b),center:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},view:{...view}};return;}
     if(pointers.size>2)return;
     const hit=mode==='select'?nearest(p):null;if(hit){selected=hit.id;handle=hit.index<0?0:hit.index;refresh();}else if(mode==='select'){selected='';refresh();}

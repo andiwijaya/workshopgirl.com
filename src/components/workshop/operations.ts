@@ -3,7 +3,7 @@ import { selectedWorkshopJob, workshopJobParams, localJobHref } from '../../lib/
 import { mountWorkshopNavigation, setWorkshopJobContext } from './navigation.ts';
 import type { Inspection, OperationalStatus, QualityCheck, WorkOrder, WorkRow, WorkshopJob } from '../../lib/workshop/model.ts';
 import { emptyInspection, calculateEstimate, validateIntake, validateInspection, workDuration, qcWarning, validateOdometers } from '../../lib/workshop/rules.ts';
-import { loadStore, saveStore, createJob, updateJob, setWaitingParts, getJob, getCustomer, getVehicle, makeId } from '../../lib/workshop/store.ts';
+import { estimateScope, loadStore, saveStore, createJob, updateJob, setWaitingParts, getJob, getCustomer, getVehicle, makeId } from '../../lib/workshop/store.ts';
 import { canCompleteWorkshopJob, canSetWaitingParts, elapsedTime, estimateApprovalPending, nextWorkflowRoute, operationalStatus, validWorkOrder, workflowStatus } from '../../lib/workshop/queue.ts';
 import { mountPartsInventory } from './parts-inventory.ts';
 import { jobPartSummary, partBalance, stockState } from '../../lib/workshop/parts.ts';
@@ -12,6 +12,7 @@ import { mountServiceHistory } from './service-history.ts';
 import { mountBilling } from './billing.ts';
 import { billingSummary } from '../../lib/workshop/billing.ts';
 import { mountProcurement } from './procurement.ts';
+import { protectWorkOrder } from './unsaved-work.ts';
 import { needProgress } from '../../lib/workshop/procurement.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(root: ParentNode, selector: string) => root.querySelector<T>(selector);
@@ -55,7 +56,18 @@ function save(root: HTMLElement, store: ReturnType<typeof loadStore>['store']) {
 function context(root: HTMLElement, job: WorkshopJob | null, store: ReturnType<typeof loadStore>['store']) {
   setWorkshopJobContext(root, store, job);
   const picker = $(root, '#workshop-job-picker'); if (!picker) return;
-  if (!job && store.jobs.length) { picker.hidden = false; picker.replaceChildren(el('strong', undefined, 'Existing local jobs')); for (const j of store.jobs) { const v=getVehicle(store,j), c=getCustomer(store,j); const a=el('a',undefined,`${j.number} · ${v?.plate ?? ''} · ${c?.name ?? ''}`) as HTMLAnchorElement; a.href=localJobHref(location.pathname,j.id); picker.append(a); } } else picker.hidden = true;
+  picker.hidden = Boolean(job) || !store.jobs.length;
+  if (picker.hidden) return;
+  const choices = el('details', 'job-choices');
+  choices.open = root.dataset.workshopStep !== 'intake';
+  choices.append(el('summary', undefined, 'Existing local jobs (' + store.jobs.length + ')'));
+  for (const record of store.jobs) {
+    const vehicle = getVehicle(store, record), customer = getCustomer(store, record);
+    const link = el('a', undefined, [record.number, vehicle?.plate, customer?.name].filter(Boolean).join(' · '));
+    link.href = localJobHref(location.pathname, record.id);
+    choices.append(link);
+  }
+  picker.replaceChildren(choices);
 }
 function jobFromUrl(store: ReturnType<typeof loadStore>['store']) { return selectedWorkshopJob(store, workshopJobParams(new URL(location.href))); }
 function linkFor(id: string, path: string) { return localJobHref(path,id); }
@@ -78,17 +90,124 @@ function mountIntake(root: HTMLElement, store: ReturnType<typeof loadStore>['sto
 function inputRow(group: string, fields: [string,string,string?][], values: Record<string,string>={}, select?: [string,string[]][]) { const card=el('div','workshop-row'); card.dataset.row='true'; card.dataset.rowGroup=group; const grid=el('div','form-grid'); for(const [name,label,type] of fields)labelInput(grid,label, name,type??'text',values[name]??''); for(const [name,choices] of select??[])selectField(grid,name,name,choices,values[name]??choices[0]); card.append(grid); return card; }
 function mountInspection(root: HTMLElement, store: ReturnType<typeof loadStore>['store'], job: WorkshopJob | null) {
  const form=$<HTMLFormElement>(root,'#inspection-form'); if(!form)return; if(!job){form.hidden=true;return;} form.hidden=false;
- const v=getVehicle(store,job), data:Inspection=structuredClone(job.inspection??emptyInspection(v?.type==='Car'?'Car':'Motorcycle'));let initialScope=JSON.stringify({findings:data.findings,checklist:data.checklist,recommendedJobs:data.recommendedJobs.map(x=>({id:x.id,name:x.name,detail:x.detail,priority:x.priority})),parts:data.parts,labor:data.labor,consumables:data.consumables,additionalCost:data.additionalCost,discount:data.discount,taxRate:data.taxRate});set(form,'approvedBy',data.approvedBy??'');
+ const v=getVehicle(store,job), data:Inspection=structuredClone(job.inspection??emptyInspection(v?.type==='Car'?'Car':'Motorcycle'));let initialScope=estimateScope(data);set(form,'approvedBy',data.approvedBy??'');
  const ctx=$<HTMLElement>(root,'#inspection-context'); if(ctx){ctx.replaceChildren();textRow(ctx,'Intake complaint',job.intake.complaint);}
  set(form,'findings',data.findings); for(const n of ['consumables','additionalCost','discount','taxRate'] as const)set(form,n,data[n]);
- const checkHost=$<HTMLElement>(root,'#inspection-checklist')!; checkHost.replaceChildren(...data.checklist.map(g=>{const sec=el('fieldset');sec.append(el('legend',undefined,g.category));for(const item of g.items){const line=el('div','check-row');line.append(el('span',undefined,item.name));selectField(line,'Status',`check:${g.category}:${item.name}`,['Good','Monitor','Service','Replace','Not checked','Not applicable'],item.status);labelInput(line,'Note',`note:${g.category}:${item.name}`,'text',item.note);sec.append(line);}return sec;}));
+ const checkHost = root.querySelector<HTMLElement>('#inspection-checklist')!;
+ const groups = data.checklist.map(group => {
+   const section = el('details', 'inspection-group');
+   section.open = true;
+   const heading = el('summary');
+   section.append(heading);
+   for (const item of group.items) {
+     const row = el('div','check-row');
+     row.append(el('span',undefined,item.name));
+     selectField(row,'Status',`check:${group.category}:${item.name}`,['Good','Monitor','Service','Replace','Not checked','Not applicable'],item.status);
+     labelInput(row,'Note',`note:${group.category}:${item.name}`,'text',item.note);
+     section.append(row);
+   }
+   return {section, heading, group};
+ });
+ checkHost.replaceChildren(...groups.map(item => item.section));
+ const compact = form.querySelector<HTMLButtonElement>('#compact-checks')!;
+ let compacted = false;
+ compact.addEventListener('click', () => {
+   compacted = !compacted;
+   for (const {section, group} of groups) {
+     section.open = !compacted || group.items.some(item => item.status === 'Not checked');
+   }
+   compact.textContent = compacted ? 'Show all groups' : 'Hide finished groups';
+ });
+ const progress = () => {
+   let remaining = 0;
+   for (const {heading, group} of groups) {
+     const total = group.items.length;
+     const left = group.items.filter(item => item.status === 'Not checked').length;
+     remaining += left;
+     heading.textContent = group.category + ' · ' + (total - left) + '/' + total;
+   }
+   form.querySelector('#check-progress')!.textContent = remaining ? remaining + ' checks left' : 'All checks recorded';
+   const required = data.recommendedJobs.filter(item => item.name.trim());
+   const checked = required.filter(item => item.approved).length;
+   let approval = 'No recommended work to approve.';
+   if (required.length) {
+     if (job.inspection && initialScope !== estimateScope(data)) {
+       approval = 'Scope changed. Save this revision before collecting approval again.';
+     } else if (checked < required.length) {
+       approval = checked + ' of ' + required.length + ' approvals checked. Work Order waits for all items.';
+     } else {
+       approval = value(form, 'approvedBy').trim() ? 'All approvals filled in.' : 'Enter who approved the estimate.';
+     }
+   }
+   form.querySelector('#estimate-progress')!.textContent = (remaining ? remaining + ' checks left. ' : 'All checks recorded. ') + approval;
+ };
  const recHost=$<HTMLElement>(root,'#recommended-rows')!,partHost=$<HTMLElement>(root,'#estimate-parts')!,laborHost=$<HTMLElement>(root,'#estimate-labor')!;
  const draw=()=>{rows(recHost,data.recommendedJobs,r=>{const row=inputRow('recommended',[['name','Recommended work'],['detail','Details']],{name:r.name,detail:r.detail},[['priority',['Urgent','Recommended','Can wait']]]);const s=row.querySelector('select')!;s.value=r.priority;const chk=el('label');const input=el('input');input.type='checkbox';input.checked=r.approved;input.dataset.field='approved';chk.append(input,document.createTextNode(' Customer approved'));row.append(chk);return row;}); rows(partHost,data.parts,r=>inputRow('estimate-part',[['name','Part'],['partNumber','Part number'],['quantity','Quantity','number'],['unit','Unit'],['unitPrice','Unit price','number']],r as any)); rows(laborHost,data.labor,r=>{const row=inputRow('labor',[['name','Labor'],['hours','Hours','number'],['rate','Hourly rate','number'],['fixed','Fixed cost','number']],r as any,[['mode',['fixed','hourly']]]);row.querySelector('select')!.value=r.mode;return row;}); };
  draw();
  const sync=()=>{const read=(host:HTMLElement)=>all<HTMLElement>(host,'[data-row]').map(row=>Object.fromEntries(all<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>(row,'[data-field]').map(x=>[x.dataset.field!,x instanceof HTMLInputElement&&x.type==='checkbox'?x.checked:x.value]))); data.recommendedJobs=read(recHost).map((r:any,i:number)=>({...data.recommendedJobs[i],id:data.recommendedJobs[i]?.id??makeId('recommendation'),name:r.name,detail:r.detail,priority:r.priority,approved:!!r.approved}));data.parts=read(partHost).map((r:any,i:number)=>({id:data.parts[i]?.id??makeId('part'),name:r.name,partNumber:r.partNumber,quantity:Number(r.quantity),unit:r.unit,unitPrice:Number(r.unitPrice)}));data.labor=read(laborHost).map((r:any,i:number)=>({id:data.labor[i]?.id??makeId('labor'),name:r.name,mode:r.mode,hours:Number(r.hours),rate:Number(r.rate),fixed:Number(r.fixed)}));for(const g of data.checklist)for(const x of g.items){x.status=(form.querySelector(`[name="check:${CSS.escape(g.category)}:${CSS.escape(x.name)}"]`) as HTMLSelectElement)?.value as any??x.status;x.note=(form.querySelector(`[name="note:${CSS.escape(g.category)}:${CSS.escape(x.name)}"]`) as HTMLInputElement)?.value??x.note;}data.findings=value(form,'findings');for(const k of ['consumables','additionalCost','discount','taxRate'] as const)data[k]=Number(value(form,k)||0); };
- const refresh=()=>{sync();const s=$<HTMLElement>(root,'#estimate-summary')!;const total=calculateEstimate(data);s.textContent=`Parts ${money(total.parts)} · Labor ${money(total.labor)} · Other ${money(total.additional)} · Discount ${money(total.discount)} · Tax ${money(total.tax)} · Total ${money(total.total)}`;}; form.addEventListener('input',refresh);form.addEventListener('change',refresh);
+ const refresh=()=>{sync();progress();const s=$<HTMLElement>(root,'#estimate-summary')!;const total=calculateEstimate(data);s.textContent=`Parts ${money(total.parts)} · Labor ${money(total.labor)} · Other ${money(total.additional)} · Discount ${money(total.discount)} · Tax ${money(total.tax)} · Total ${money(total.total)}`;}; form.addEventListener('input',refresh);form.addEventListener('change',refresh);
  all<HTMLButtonElement>(form,'[data-add-row]').forEach(b=>b.addEventListener('click',()=>{refresh();const key=b.dataset.addRow;if(key==='recommended')data.recommendedJobs.push({id:makeId('recommendation'),name:'',detail:'',priority:'Recommended',approved:false});if(key==='estimate-part')data.parts.push({id:makeId('part'),name:'',partNumber:'',quantity:1,unit:'each',unitPrice:0});if(key==='labor')data.labor.push({id:makeId('labor'),name:'',mode:'fixed',hours:0,rate:0,fixed:0});draw();refresh();}));refresh();
- form.addEventListener('submit',e=>{e.preventDefault();refresh();const errors=validateInspection(data);if(errors.length){setError(root,'#inspection-error',errors.join(' '));return;}const scope=(x:Inspection)=>JSON.stringify({findings:x.findings,checklist:x.checklist,recommendedJobs:x.recommendedJobs.map(row=>({id:row.id,name:row.name,detail:row.detail,priority:row.priority})),parts:x.parts,labor:x.labor,consumables:x.consumables,additionalCost:x.additionalCost,discount:x.discount,taxRate:x.taxRate});const currentScope=scope(data),changed=currentScope!==initialScope;data.revision=(job.inspection?.revision??1)+(job.inspection&&changed?1:0);if(job.inspection&&changed){data.approvedAt=undefined;data.approvedBy=undefined;data.approvedRevision=undefined;data.recommendedJobs=data.recommendedJobs.map(item=>({...item,approved:false,approvedAt:undefined,approvedBy:undefined}));set(form,'approvedBy','');draw();}const required=data.recommendedJobs.filter(item=>item.name.trim());if(required.length&&required.every(item=>item.approved)){const approvedBy=value(form,'approvedBy');if(!approvedBy){setError(root,'#inspection-error','Enter the customer or authorized contact who approved this estimate.');return;}const approvedAt=new Date().toISOString();data.approvedBy=approvedBy;data.approvedAt=approvedAt;data.approvedRevision=data.revision;data.recommendedJobs=data.recommendedJobs.map(item=>item.name.trim()?({...item,approvedAt,approvedBy}):item);}const saved=updateJob(store,job.id,{inspection:data,status:'inspection'});if(!saved){setError(root,'#inspection-error','This inspection cannot be saved in the current job state.');return;}if(save(root,store)){initialScope=currentScope;const box=$<HTMLElement>(root,'#next-work-order')!,a=$<HTMLAnchorElement>(root,'#continue-work-order')!;box.hidden=false;a.href=linkFor(job.id,'/tools/workshop/work-order/');setError(root,'#inspection-error','');status(root,required.length?'Inspection saved with estimate approval evidence.':'Inspection and estimate saved.');}});
+ const result = root.querySelector<HTMLElement>('#next-work-order')!;
+ const dismissResult = () => {
+   if (result.hidden) return;
+   result.hidden = true;
+   status(root, 'Inspection edited. Save to update the estimate.');
+ };
+ form.addEventListener('input', dismissResult);
+ form.addEventListener('change', dismissResult);
+ form.addEventListener('click', event => {
+   if (event.target instanceof Element && event.target.closest('[data-add-row]')) dismissResult();
+ });
+ form.addEventListener('submit', event => {
+   event.preventDefault();
+   dismissResult();
+   refresh();
+   const errors = validateInspection(data);
+   if (errors.length) { setError(root, '#inspection-error', errors.join(' ')); return; }
+   const currentScope = estimateScope(data);
+   const changed = Boolean(job.inspection && currentScope !== initialScope);
+   data.revision = (job.inspection?.revision ?? 1) + Number(changed);
+   if (changed) {
+     data.recommendedJobs.forEach(row => { row.approved = false; });
+     set(form, 'approvedBy', '');
+     draw();
+   }
+   const required = data.recommendedJobs.filter(item => item.name.trim());
+   const accepted = required.length > 0 && required.every(item => item.approved);
+   const approver = value(form, 'approvedBy');
+   if (accepted && !approver) {
+     setError(root, '#inspection-error', 'Enter the customer or authorized contact who approved this estimate.');
+     return;
+   }
+   data.approvedAt = accepted ? new Date().toISOString() : undefined;
+   data.approvedBy = accepted ? approver : undefined;
+   data.approvedRevision = accepted ? data.revision : undefined;
+   for (const item of data.recommendedJobs) {
+     item.approvedBy = item.name.trim() ? data.approvedBy : undefined;
+     item.approvedAt = item.name.trim() ? data.approvedAt : undefined;
+   }
+   const saved = updateJob(store, job.id, {inspection:data, status:'inspection'});
+   if (!saved) { setError(root, '#inspection-error', 'This inspection cannot be saved in the current job state.'); return; }
+   if (!save(root, store)) {
+     setError(root, '#inspection-error', root.querySelector('#workshop-status')?.textContent ?? 'Inspection not saved.');
+     return;
+   }
+   initialScope = currentScope;
+   progress();
+   setError(root, '#inspection-error', '');
+   const pending = estimateApprovalPending(saved);
+   const message = pending
+     ? (changed ? 'Estimate revised. Customer approval is required again.' : 'Estimate saved. Waiting for customer approval.')
+     : accepted ? 'Customer approval recorded for this estimate.' : 'Inspection and estimate saved.';
+   const next = result.querySelector<HTMLAnchorElement>('#continue-work-order')!;
+   next.hidden = pending;
+   if (pending) next.removeAttribute('href');
+   else next.href = linkFor(job.id, '/tools/workshop/work-order/');
+   result.querySelector<HTMLElement>('#review-approval')!.hidden = !pending;
+   result.querySelector<HTMLElement>('#inspection-result')!.textContent = message;
+   result.hidden = false;
+   status(root, message);
+ });
 }
 
 function mountWorkOrder(root:HTMLElement,store:ReturnType<typeof loadStore>['store'],job:WorkshopJob|null){const form=$<HTMLFormElement>(root,'#work-order-form');if(!form)return;if(!job){form.hidden=true;return;}const ctx=$<HTMLElement>(root,'#work-order-context')!;ctx.replaceChildren();if(!job.inspection||estimateApprovalPending(job)){form.hidden=true;ctx.append(el('p','queue-feedback',!job.inspection?'Work Order is unavailable until this job has a saved inspection.':'Work Order is blocked until estimate approval is current for the saved scope.'));const link=el('a','button-link','Continue to Inspection & Estimate');link.href=linkFor(job.id,'/tools/workshop/inspection-estimate/');ctx.append(link);return;}form.hidden=false;textRow(ctx,'Customer complaint',job.intake.complaint);textRow(ctx,'Inspection findings',job.inspection.findings);const inventory=el('section','job-parts-summary');inventory.append(el('h3',undefined,'Inventory parts for this job'));const linked=jobPartSummary(store,job);if(linked.length){for(const item of linked)textRow(inventory,item.part.name,`Requested ${item.requested} ${item.part.unit} · issued ${item.issued} · available ${item.available} · shortage ${item.shortage}`);}else inventory.append(el('p',undefined,'No saved inventory-linked part rows yet. You can link a row below; stock changes only through an explicit issue.'));const inventoryLink=el('a','button-link', 'Open job parts in Parts Inventory') as HTMLAnchorElement;inventoryLink.href=linkFor(job.id,'/tools/workshop/parts-inventory/');inventory.append(inventoryLink);ctx.append(inventory);const data:WorkOrder=structuredClone(job.workOrder??{number:`WO-${job.number}`,date:localDate(),status:'Not started',mechanic:'',approvedWork:(job.inspection?.recommendedJobs.filter(x=>x.approved)??[]).map(x=>({id:makeId('work'),name:x.name,detail:x.detail,status:'Not started',mechanic:'',sourceRecommendationId:x.id})),actualWork:[],parts:[],changes:[],startTime:'',endTime:'',mechanicNotes:'',result:'',recommendations:'',signoff:''});
@@ -98,7 +217,13 @@ function mountWorkOrder(root:HTMLElement,store:ReturnType<typeof loadStore>['sto
  $<HTMLElement>(root,'#work-parts')!.addEventListener('change',e=>{const target=e.target as HTMLSelectElement;if(target.dataset.field!=='partId')return;const p=store.parts.find(x=>x.id===target.value),row=target.closest<HTMLElement>('[data-row]');if(p&&row){for(const [field,val]of [['name',p.name],['partNumber',p.sku],['unit',p.unit]]){const input=row.querySelector<HTMLInputElement>(`[data-field="${field}"]`);if(input)input.value=val;}}});
  const time=()=>{const node=$<HTMLElement>(root,'#work-duration')!;node.textContent=workDuration(value(form,'startTime'),value(form,'endTime'))?`Recorded duration: ${workDuration(value(form,'startTime'),value(form,'endTime'))}`:'';};form.addEventListener('input',time);time();
  all<HTMLButtonElement>(form,'[data-add-row]').forEach(b=>b.addEventListener('click',()=>{sync();const k=b.dataset.addRow;if(k==='approved-work'||k==='actual-work')data[k==='approved-work'?'approvedWork':'actualWork'].push({id:makeId('work'),name:'',detail:'',status:'Not started',mechanic:''});if(k==='work-part')data.parts.push({id:makeId('part'),name:'',partNumber:'',quantity:1,unit:'each',notes:''});if(k==='change')data.changes.push({id:makeId('change'),work:'',reason:'',approval:'Awaiting approval',notes:''});draw();}));
- form.addEventListener('submit',e=>{e.preventDefault();sync();data.number=value(form,'number');data.date=value(form,'date');data.status=form.querySelector<HTMLSelectElement>('select[name="status"]:not([data-field])')!.value as WorkOrder['status'];data.mechanic=value(form,'mechanic');data.startTime=value(form,'startTime');data.endTime=value(form,'endTime');data.mechanicNotes=value(form,'mechanicNotes');data.result=value(form,'result');data.recommendations=value(form,'recommendations');data.signoff=value(form,'signoff');data.noRepairAcknowledged=!!form.querySelector<HTMLInputElement>('[name="noRepairAcknowledged"]')?.checked;data.noRepairReason=value(form,'noRepairReason');if(!data.number.trim()||data.parts.some(p=>!Number.isFinite(p.quantity)||p.quantity<=0)){setError(root,'#work-order-error','Enter a work order number and valid positive quantities for all parts.');return;}if(data.status==='Complete'&&!validWorkOrder({...job,workOrder:data})){setError(root,'#work-order-error',data.noRepairAcknowledged?'Inspection-only completion needs a reason and no performed work rows.':'Mark each actual-work row Complete or Cancelled and record at least one completed work item, or acknowledge no repair performed.');return;}const saved=updateJob(store,job.id,{workOrder:data,status:'work-order'});if(!saved){setError(root,'#work-order-error','Work Order cannot be saved: estimate approval is pending or this job is terminal.');return;}if(save(root,store)){setError(root,'#work-order-error','');if(data.status==='Cancelled'){for(const control of all<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement|HTMLButtonElement>(form,'input,select,textarea,button'))control.disabled=true;status(root,'Work Order cancelled. This saved job is read-only and can be reviewed or printed.');return;}const box=$<HTMLElement>(root,'#next-qc')!;box.hidden=false;$<HTMLAnchorElement>(root,'#continue-qc')!.href=linkFor(job.id,'/tools/workshop/qc-handover/');status(root,'Work order saved.');}});
+ const markSaved = protectWorkOrder(form);
+ form.addEventListener('submit',e=>{e.preventDefault();sync();data.number=value(form,'number');data.date=value(form,'date');data.status=form.querySelector<HTMLSelectElement>('select[name="status"]:not([data-field])')!.value as WorkOrder['status'];data.mechanic=value(form,'mechanic');data.startTime=value(form,'startTime');data.endTime=value(form,'endTime');data.mechanicNotes=value(form,'mechanicNotes');data.result=value(form,'result');data.recommendations=value(form,'recommendations');data.signoff=value(form,'signoff');data.noRepairAcknowledged=!!form.querySelector<HTMLInputElement>('[name="noRepairAcknowledged"]')?.checked;data.noRepairReason=value(form,'noRepairReason');if(!data.number.trim()||data.parts.some(p=>!Number.isFinite(p.quantity)||p.quantity<=0)){setError(root,'#work-order-error','Enter a work order number and valid positive quantities for all parts.');return;}if(data.status==='Complete'&&!validWorkOrder({...job,workOrder:data})){setError(root,'#work-order-error',data.noRepairAcknowledged?'Inspection-only completion needs a reason and no performed work rows.':'Mark each actual-work row Complete or Cancelled and record at least one completed work item, or acknowledge no repair performed.');return;}const saved=updateJob(store,job.id,{workOrder:data,status:'work-order'});if(!saved){setError(root,'#work-order-error','Work Order cannot be saved: estimate approval is pending or this job is terminal.');return;}if(!save(root,store)){
+   setError(root,'#work-order-error',root.querySelector('#workshop-status')?.textContent || 'Work order not saved.');
+   return;
+ }
+ markSaved();
+ setError(root,'#work-order-error','');if(data.status==='Cancelled'){for(const control of all<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement|HTMLButtonElement>(form,'input,select,textarea,button'))control.disabled=true;status(root,'Work Order cancelled. This saved job is read-only and can be reviewed or printed.');return;}const box=$<HTMLElement>(root,'#next-qc')!;box.hidden=false;$<HTMLAnchorElement>(root,'#continue-qc')!.href=linkFor(job.id,'/tools/workshop/qc-handover/');status(root,'Work order saved.');});
 }
 
 function mountQC(root:HTMLElement,store:ReturnType<typeof loadStore>['store'],job:WorkshopJob|null){const form=$<HTMLFormElement>(root,'#qc-form');if(!form)return;if(!job){form.hidden=true;return;}form.hidden=false;if(job.status==='completed')$<HTMLElement>(root,'#job-completed')!.hidden=false;const ctx=$<HTMLElement>(root,'#qc-context')!;ctx.replaceChildren();if(!job.workOrder||!validWorkOrder(job))ctx.append(el('p','field-error','A valid completed Work Order is required before this job can become Ready for Pickup or Completed.'));textRow(ctx,'Work order',job.workOrder?.number);textRow(ctx,'Repair result',job.workOrder?.result);textRow(ctx,'Inspection findings',job.inspection?.findings);if(workflowStatus(job)==='Ready for Pickup'||workflowStatus(job)==='Completed'){const billingLink=el('a','button-link button-secondary','Create / Review Invoice') as HTMLAnchorElement;billingLink.href='/tools/workshop/billing/';ctx.append(billingLink);}
@@ -109,7 +234,25 @@ function mountQC(root:HTMLElement,store:ReturnType<typeof loadStore>['store'],jo
  const sync=()=>{data.checks=data.checks.map((c,ix)=>{const s=form.querySelector(`[name="qccheck:${ix}"]`) as HTMLSelectElement;const n=form.querySelector(`[name="qcnote:${ix}"]`) as HTMLInputElement;return s?{...c,result:s.value as any,note:n?.value??''}:c;});const read=(host:HTMLElement)=>all<HTMLElement>(host,'[data-row]').map(r=>Object.fromEntries(all<HTMLInputElement|HTMLSelectElement>(r,'[data-field]').map(x=>[x.dataset.field!,x.value])));data.checks=data.checks.filter(c=>!(c as any).extra).concat(read(extra).map((x:any)=>({name:x.name,result:x.result,note:x.note,extra:true} as any)));data.unresolvedIssues=read(issues).map((x:any,i:number)=>({id:data.unresolvedIssues[i]?.id??makeId('issue'),issue:x.issue,status:x.status,recommendation:x.recommendation,deferralReason:x.status==='Customer deferred'?x.recommendation:undefined}));for(const k of ['number','date','finalStatus','inspector','mechanic','roadTest','roadTester','roadTestNotes','readinessNotes','recommendations','customerNotes','handoverRecipient','handoverStaff','handoverDate','handoverTime'] as const)(data as any)[k]=value(form,k);data.odometerBefore=num(form,'odometerBefore');data.odometerAfter=num(form,'odometerAfter');data.returnedItems=value(form,'returnedItems').split(/[\n,]/).map(x=>x.trim()).filter(Boolean);};
  const warn=()=>{sync();const m=qcWarning(data.checks,data.finalStatus==='Ready for handover')|| (data.finalStatus==='Ready for handover'&&data.unresolvedIssues.some(x=>x.status==='Needs follow-up'||!x.issue.trim()||x.status==='Customer deferred'&&!(x.deferralReason??x.recommendation).trim())?'Resolve blocking follow-ups; record a reason for every customer deferral.':'');const n=$<HTMLElement>(root,'#qc-warning')!;n.textContent=m;n.hidden=!m;};form.addEventListener('input',warn);form.addEventListener('change',warn);
  all<HTMLButtonElement>(form,'[data-add-row]').forEach(b=>b.addEventListener('click',()=>{sync();if(b.dataset.addRow==='qc-check')data.checks.push({name:'',result:'Not checked',note:'',extra:true} as any);if(b.dataset.addRow==='qc-issue')data.unresolvedIssues.push({id:makeId('issue'),issue:'',status:'Needs follow-up',recommendation:''});draw();}));
- const persist=(complete:boolean)=>{sync();const errors=validateOdometers(data.odometerBefore,data.odometerAfter);if(!data.number.trim())errors.push('QC number is required.');const pending=data.checks.some(c=>c.result==='Needs attention'||c.result==='Not checked');if(complete&&(!job.workOrder||!validWorkOrder(job)))errors.push('A valid completed Work Order with actual-work evidence (or documented inspection-only/no-repair) is required.');if(complete&&(pending||data.unresolvedIssues.some(x=>x.status==='Needs follow-up'||!x.issue.trim()||x.status==='Customer deferred'&&!(x.deferralReason??x.recommendation).trim())||data.finalStatus!=='Ready for handover'))errors.push('Pass all QC checks, close blocking follow-ups, document customer deferrals, and select Ready for handover.');if(complete&&data.roadTest==='Not completed')errors.push('Complete the road test or explicitly select Not required before handover.');if(complete&&(!data.handoverRecipient.trim()||!data.handoverStaff.trim()||!data.handoverDate.trim()||!data.handoverTime.trim()))errors.push('Record the recipient, handing-over staff member, handover date, and time to confirm actual handover.');if(complete&&!canCompleteWorkshopJob({...job,status:'qc',qc:data}))errors.push('The job has not passed every operational completion requirement.');const vehicle=getVehicle(store,job),last=latestKnownOdometer(store,job.vehicleId),captured=data.odometerAfter??data.odometerBefore??vehicle?.odometer??null;if(complete&&last!==null&&captured!==null&&captured<last)errors.push(`Completion odometer cannot be below the last known reading of ${last}.`);if(errors.length){setError(root,'#qc-error',errors.join(' '));return false;}if(complete&&vehicle&&captured!==null)vehicle.odometer=Math.max(vehicle.odometer??0,captured);const updated=updateJob(store,job.id,{qc:data,status:complete?'completed':'qc',...(complete?{serviceOdometer:captured}:{})});if(!updated){setError(root,'#qc-error','The job is blocked by an unmet Work Order, QC, road-test, or handover requirement.');return false;}if(!save(root,store))return false;setError(root,'#qc-error','');status(root,complete?'Job completed and saved in this browser.':'QC and handover saved.');if(complete){$<HTMLElement>(root,'#job-completed')!.hidden=false;}return true;};form.addEventListener('submit',e=>{e.preventDefault();persist(false);});$<HTMLButtonElement>(root,'#complete-job')?.addEventListener('click',()=>persist(true));
+ const correction = root.querySelector<HTMLButtonElement>('#qc-correct')!;
+ let invalid: HTMLElement | null = null;
+ correction.addEventListener('click',()=>invalid?.focus());
+ const persist=(complete:boolean)=>{correction.hidden=true;sync();const errors=validateOdometers(data.odometerBefore,data.odometerAfter);if(!data.number.trim())errors.push('QC number is required.');const pending=data.checks.some(c=>c.result==='Needs attention'||c.result==='Not checked');if(complete&&(!job.workOrder||!validWorkOrder(job)))errors.push('A valid completed Work Order with actual-work evidence (or documented inspection-only/no-repair) is required.');if(complete&&(pending||data.unresolvedIssues.some(x=>x.status==='Needs follow-up'||!x.issue.trim()||x.status==='Customer deferred'&&!(x.deferralReason??x.recommendation).trim())||data.finalStatus!=='Ready for handover'))errors.push('Pass all QC checks, close blocking follow-ups, document customer deferrals, and select Ready for handover.');if(complete&&data.roadTest==='Not completed')errors.push('Complete the road test or explicitly select Not required before handover.');if(complete&&(!data.handoverRecipient.trim()||!data.handoverStaff.trim()||!data.handoverDate.trim()||!data.handoverTime.trim()))errors.push('Record the recipient, handing-over staff member, handover date, and time to confirm actual handover.');if(complete&&!canCompleteWorkshopJob({...job,status:'qc',qc:data}))errors.push('The job has not passed every operational completion requirement.');const vehicle=getVehicle(store,job),last=latestKnownOdometer(store,job.vehicleId),captured=data.odometerAfter??data.odometerBefore??vehicle?.odometer??null;if(complete&&last!==null&&captured!==null&&captured<last)errors.push(`Completion odometer cannot be below the last known reading of ${last}.`);if(errors.length){
+   const choice = Array.from(form.querySelectorAll<HTMLSelectElement>('#qc-checklist select, #qc-extra-rows select'))
+     .find(control => ['Not checked','Needs attention'].includes(control.value));
+   const handover = ['handoverRecipient','handoverStaff','handoverDate','handoverTime'].find(field=>!value(form,field));
+   invalid = !data.number.trim() ? form.querySelector('[name=number]')
+     : errors.some(message=>/odometer/i.test(message)) ? form.querySelector('[name=odometerAfter]')
+     : !validWorkOrder(job) ? root.querySelector('[data-step-link="work-order"]')
+     : choice ?? (data.finalStatus!=='Ready for handover' ? form.querySelector('[name=finalStatus]')
+       : data.roadTest==='Not completed' ? form.querySelector('[name=roadTest]')
+       : handover ? form.querySelector('[name="'+handover+'"]') : form.querySelector('#qc-issues input'));
+   correction.hidden=!invalid;
+   setError(root,'#qc-error',errors.join(' '));return false;
+ }if(complete&&vehicle&&captured!==null)vehicle.odometer=Math.max(vehicle.odometer??0,captured);const updated=updateJob(store,job.id,{qc:data,status:complete?'completed':'qc',...(complete?{serviceOdometer:captured}:{})});if(!updated){setError(root,'#qc-error','The job is blocked by an unmet Work Order, QC, road-test, or handover requirement.');return false;}if(!save(root,store))return false;setError(root,'#qc-error','');status(root,complete?'Job completed and saved in this browser.':'QC and handover saved.');if(complete){
+    root.querySelector<HTMLAnchorElement>('#completed-history')!.href=linkFor(job.id,'/tools/workshop/service-history/');
+    $<HTMLElement>(root,'#job-completed')!.hidden=false;
+ }return true;};form.addEventListener('submit',e=>{e.preventDefault();persist(false);});$<HTMLButtonElement>(root,'#complete-job')?.addEventListener('click',()=>persist(true));
 }
 
 function printJob(root:HTMLElement,store:ReturnType<typeof loadStore>['store'],job:WorkshopJob|null){if(!job){status(root,'Select a saved job before printing.');return;}const sheet=$<HTMLElement>(root,'#print-sheet')!;const title=$<HTMLElement>(root,'#print-title')!;const content=$<HTMLElement>(root,'#print-content')!;const c=getCustomer(store,job),v=getVehicle(store,job),step=root.dataset.workshopStep;title.textContent=`${job.number} · ${step?.replace('-',' ')??'workshop'}`;content.replaceChildren();const details:[string,string|undefined][]=[['Customer',c?.name],['Phone',c?.phone],['Address',c?.address],['Vehicle',`${v?.plate??''} ${v?.make??''} ${v?.model??''} ${v?.year??''}`],['Odometer',v?.odometer==null?undefined:`${v.odometer.toLocaleString()} km`],['Intake complaint',job.intake.complaint],['Items received',job.intake.accessories.join(', ')],['Condition notes',job.intake.conditionNotes]];for(const [k,x] of details)if(x)textRow(content,k,x);
@@ -144,6 +287,8 @@ function mountWorkshopQueue(root: HTMLElement, store: ReturnType<typeof loadStor
     const counts = new Map<OperationalStatus, number>(statuses.map(item => [item,0]));
     for (const job of store.jobs) { const status = operationalStatus(job); counts.set(status, (counts.get(status) ?? 0) + 1); }
     const allButton = el('button','queue-count',`All jobs · ${store.jobs.length}`); allButton.type='button'; allButton.dataset.statusFilter='All';allButton.setAttribute('aria-pressed',String(state.status==='All')); allButton.addEventListener('click',()=>{state.status='All';filter.value='All';render();$(root,'[data-status-filter="All"]')?.focus();});
+    summary.hidden = !store.jobs.length;
+    toolbar.hidden = !store.jobs.length;
     summary.replaceChildren(allButton,...statuses.map(item=>{const button=el('button','queue-count',`${item} · ${counts.get(item)??0}`);button.type='button';button.dataset.statusFilter=item;button.setAttribute('aria-pressed',String(state.status===item));button.addEventListener('click',()=>{state.status=item;filter.value=item;render();$(root,`[data-status-filter="${item}"]`)?.focus();});return button;}));
     const query = state.query.trim().toLocaleLowerCase();
     const jobs = store.jobs.filter(job=>{
@@ -157,7 +302,17 @@ function mountWorkshopQueue(root: HTMLElement, store: ReturnType<typeof loadStor
       if(state.sort==='status')return (rank.get(operationalStatus(a))??0)-(rank.get(operationalStatus(b))??0)||byArrival;
       return -byArrival;
     });
-    if(!jobs.length){const empty=el('div','queue-empty-state');empty.append(el('h2',undefined,store.jobs.length?'No jobs match these filters':'No Workshop Jobs yet'),el('p',undefined,store.jobs.length?'Try a different search or status filter.':'Start an intake; its Workshop Job will appear here automatically.'));if(!store.jobs.length){const link=el('a','button-link','Start Vehicle Intake →');link.href='/tools/workshop/vehicle-intake/';empty.append(link);}list.replaceChildren(empty);return;}
+    if (!store.jobs.length) {
+      // Use the shared onboarding card once, without a second intake action.
+      list.replaceChildren();
+      return;
+    }
+    if (!jobs.length) {
+      const empty = el('div', 'queue-empty-state');
+      empty.append(el('h2', undefined, 'No jobs match these filters'), el('p', undefined, 'Try a different search or status filter.'));
+      list.replaceChildren(empty);
+      return;
+    }
     list.replaceChildren(...jobs.map(job=>{
       const customer=getCustomer(store,job), vehicle=getVehicle(store,job), current=operationalStatus(job), underlying=workflowStatus(job), arrival=queueArrival(job);
       const article=el('article','queue-job');article.dataset.jobId=job.id;if(job.id===linkedJob)article.classList.add('is-linked-job');
@@ -231,7 +386,22 @@ function initializeWorkshopPage(root: HTMLElement) {
   if (noRecords) {
     empty.hidden = false;
     const message = el('p', undefined, step === 'parts-inventory' ? 'No parts yet. Add a part below to begin your local inventory.' : step === 'procurement' ? 'No purchase needs or orders yet. Add a need below or review shortages in Parts Inventory.' : step === 'billing' ? 'No invoices yet. Billing starts from jobs ready for pickup or completed after QC.' : step === 'service-history' ? 'No service history yet. Completed jobs appear here after QC and handover.' : 'No local jobs yet. Start intake before continuing the service workflow.');
-    const link = el('a', 'button-link', 'Start a Workshop Job'); link.href = '/tools/workshop/vehicle-intake/'; empty.append(message, link);
+    const destinations: Record<string, [string, string]> = {
+      'parts-inventory': ['Add a part', '#part-form'],
+      procurement: store.parts.some(part => part.active)
+        ? ['Record a purchase need', '#need-form']
+        : ['Add a part first', '/tools/workshop/parts-inventory/'],
+      billing: ['Review jobs to bill', '#billing-jobs-heading'],
+    };
+    const [label, href] = destinations[step ?? ''] ?? ['Start a Workshop Job', '/tools/workshop/vehicle-intake/'];
+    const link = el('a', 'button-link', label);
+    link.href = href;
+    if (step === 'queue') {
+      empty.classList.add('queue-empty-state');
+      empty.append(el('h2', undefined, 'No Workshop Jobs yet'));
+      message.textContent = 'Save an intake to see its status and next step here.';
+    }
+    empty.append(message, link);
   }
   const print = $<HTMLButtonElement>(root, '[data-print]');
   if (step === 'queue' || step === 'parts-inventory') {
@@ -244,7 +414,12 @@ function initializeWorkshopPage(root: HTMLElement) {
   if (step === 'queue') { mountWorkshopQueue(root, store); return; }
   let job = jobFromUrl(store);
   context(root, job, store);
-  if (step !== 'intake' && !job && !loaded.message) status(root, 'Choose a saved local job below or open this page with a valid job link.');
+  if (step !== 'intake' && !job && !loaded.message) {
+    if (store.jobs.length) status(root, 'Choose a saved local job below or open this page with a valid job link.');
+    else if (workshopJobParams(new URL(location.href)).has('job')) {
+      status(root, 'This job was not found here. Choose a saved local job in the browser where it was created or start a new intake.');
+    }
+  }
   if (step === 'intake') mountIntake(root, store, job, saved => {
     job = saved;
     context(root, saved, store);

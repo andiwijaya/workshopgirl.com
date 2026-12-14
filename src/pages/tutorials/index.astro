@@ -3,14 +3,24 @@ import DiscoveryLayout from '../../components/DiscoveryLayout.astro';
 import { availableLearnCategories } from '../../data/learn.ts';
 import { newestFirst } from '../../data/content-order.ts';
 const categories = availableLearnCategories();
+const firstCategory = (slug:string) => categories.find(group=>group.tutorials.some(item=>item.slug===slug))?.id;
 ---
 <DiscoveryLayout title="DIY Repair & Workshop Tutorials | Workshop Girl" description="Browse step-by-step tutorials for vehicle maintenance, woodworking, electrical basics and hand or power tools. Find the right guide for your next workshop job." canonical="https://workshopgirl.com/tutorials/">
   <div class="eyebrow">Learn by doing</div><h1>DIY repair and workshop tutorials</h1><p class="lead">Find practical guides for car maintenance, woodworking, basic electrical checks and using workshop tools.</p>
   <nav class="category-links" aria-label="Learning subjects">{categories.map(category => <a href={'#' + category.id}>{category.label} ({category.tutorials.length})</a>)}</nav>
   {categories.map(category => <section id={category.id} aria-labelledby={category.id + '-title'}>
     <h2 id={category.id + '-title'}>{category.label}</h2><p>{category.description}</p>
-    <div class="card-grid">{newestFirst(category.tutorials).map(tutorial => <article class="discovery-card">
-      <img src={tutorial.image} alt={tutorial.imageAlt} width="1672" height="941" loading="lazy" /><h3><a href={tutorial.slug}>{tutorial.title}</a></h3><p>{tutorial.description}</p><time datetime={tutorial.publishedAt}>{tutorial.published}</time>
+    <div class="card-grid">{newestFirst(category.tutorials).map(tutorial => <article class="discovery-card" class:list={{repeat:firstCategory(tutorial.slug)!==category.id}}>
+      {firstCategory(tutorial.slug)===category.id && <img src={tutorial.image} alt={tutorial.imageAlt} width="1672" height="941" loading="lazy" />}<h3><a href={tutorial.slug}>{tutorial.title}</a></h3><p>{tutorial.description}</p><time datetime={tutorial.publishedAt}>{tutorial.published}</time>
     </article>)}</div>
   </section>)}
 </DiscoveryLayout>
+
+<style>
+  .repeat {grid-column:1/-1;padding:10px 16px;border-radius:8px}
+  .repeat h3 {font-size:1.05rem;margin:0}
+  .repeat a {display:flex;align-items:center;min-height:44px}
+  .repeat p,.repeat time {display:none}
+  .discovery-card:not(.repeat) {border-radius:10px}
+  @media(max-width:640px){.card-grid{gap:10px}.discovery-card:not(.repeat){padding:14px}.discovery-card h3{font-size:1.15rem}.repeat h3{font-size:1rem}}
+</style>

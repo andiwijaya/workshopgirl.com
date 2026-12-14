@@ -197,3 +197,7 @@ details.engine-settings { padding:0; }
 .observation-attachment fieldset{min-width:0;margin:12px 0}
 .observation-attachment button{min-height:44px}
 #observation-preview{font-size:.9rem;line-height:1.65}
+.measurement-actions {margin:14px 0 20px}
+.measurement-actions .controls {gap:8px}
+.measurement-actions button {padding:9px 12px;font-size:.86rem}
+#compare-heading,#quality-heading,#attachment-heading {scroll-margin-top:26px}

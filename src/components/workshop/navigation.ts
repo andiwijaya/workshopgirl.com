@@ -56,6 +56,11 @@ export function setWorkshopJobContext(root: HTMLElement, store: WorkshopStore, j
 
 export function mountWorkshopNavigation(root: HTMLElement, store: WorkshopStore): void {
   setWorkshopJobContext(root, store, selectedWorkshopJob(store, workshopJobParams(new URL(location.href))));
+  const active = root.querySelector<HTMLElement>('.workshop-step-group .is-current');
+  if (active?.parentElement) {
+    const row = active.parentElement;
+    row.scrollLeft += active.getBoundingClientRect().left - row.getBoundingClientRect().left - 12;
+  }
   root.addEventListener('workshop-job-selected', event => {
     const id = (event as CustomEvent<string | null>).detail;
     setWorkshopJobContext(root, store, id ? store.jobs.find(job => job.id === id) ?? null : null, true);
@@ -82,7 +87,10 @@ export function mountWorkshopNavigation(root: HTMLElement, store: WorkshopStore)
     if (!link || link.hash.startsWith('#job=') || !link.hash || link.hash === '#') return;
     const target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
     if (!target) return;
-    event.preventDefault(); target.focus(); target.scrollIntoView();
+    event.preventDefault();
+    const focusTarget = target.matches('form') ? target.querySelector<HTMLElement>('input:not([type=hidden]), select, textarea') : target;
+    (focusTarget ?? target).focus();
+    target.scrollIntoView();
   });
   window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 }

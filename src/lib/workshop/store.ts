@@ -126,7 +126,7 @@ export function updateJob(store: WorkshopStore, id: string, patch: Partial<Pick<
   return job;
 }
 
-function estimateScope(inspection: NonNullable<WorkshopJob['inspection']>): string {
+export function estimateScope(inspection: NonNullable<WorkshopJob['inspection']>): string {
   return JSON.stringify({ findings: inspection.findings, checklist: inspection.checklist,
     recommendedJobs: inspection.recommendedJobs.map(item => ({ id:item.id,name:item.name,detail:item.detail,priority:item.priority })),
     parts: inspection.parts, labor: inspection.labor, consumables: inspection.consumables,

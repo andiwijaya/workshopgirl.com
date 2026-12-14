@@ -27,6 +27,14 @@ const engine = mode === 'engine';
     <div><span>Frequency bin spacing</span><strong id="frequency-resolution">—</strong><small id="sample-details">Actual decoded / device sample rate</small></div>
   </div>
   <p id="measurement-note" class="small">Start a measurement to see numerical results.</p>
+  <div class="measurement-actions">
+    <p class="small">{engine ? 'Save A and B live or from files. Attach a summary to a job to keep it without audio.' : 'Stop live analysis or open a file, then save A. Repeat for B with the same settings.'} Reloading clears A/B.</p>
+    <div class="controls">
+      <button type="button" data-result-target="compare-heading">Compare A/B</button>
+      {engine && <button type="button" data-result-target="attachment-heading">Attach to job</button>}
+      {engine && <button type="button" data-result-target="quality-heading">Quality &amp; export</button>}
+    </div>
+  </div>
   <div class="chart-grid">
     <figure class="chart"><figcaption><h3>Waveform</h3><span id="waveform-caption">Digital amplitude / time</span></figcaption><canvas id="waveform-chart" role="img" aria-label="Waveform: digital amplitude versus time. Numerical RMS level is provided above."></canvas></figure>
     <figure class="chart"><figcaption><h3>Frequency spectrum</h3><span>Tonal dBFS / frequency (Hz, log scale)</span></figcaption><canvas id="spectrum-chart" role="img" aria-label="Frequency spectrum. Significant peaks and band energy are listed below."></canvas></figure>
@@ -34,7 +42,7 @@ const engine = mode === 'engine';
   </div>
   <slot name="analysis" />
   <div class="readouts"><section><h3>Significant peaks</h3><p class="small">Up to six separated peaks above a conservative relative threshold. These are spectral features, not a diagnosis.</p><ol id="peak-list"><li>No measurement yet.</li></ol></section><section><h3>Frequency-band energy</h3><p class="small">Share of total AC spectral power. Bands below 20 Hz or above 20 kHz are excluded, so values may total less than 100%.</p><ul id="band-list"><li>No measurement yet.</li></ul></section></div>
-  <section class="comparison"><span class="eyebrow">03 / Compare</span><h2>Before. After. Side by side.</h2><p>{engine ? 'Capture a measurement while live, without recording or stopping. ' : 'Capture a stopped live frame or a whole-file average into A and B. '}Use the same microphone, position, gain, FFT settings and operating conditions.</p><div class="controls"><button id="save-a" type="button" disabled>Save result as A</button><button id="save-b" type="button" disabled>Save result as B</button><button id="clear-comparison" type="button" disabled>Clear A/B</button></div><p id="comparison-summary" role="status">No snapshots saved. Snapshots stay in this tab and are lost on reload.</p><slot name="comparison" /><div id="comparison-results" hidden><p class="small"><span class="key-a">Pink: A</span> · <span class="key-b">Blue: B</span> · tonal dBFS / Hz (log scale)</p><canvas id="comparison-chart" role="img" aria-label="Overlaid spectra of snapshots A and B. Differences are also listed in the comparison table."></canvas><div class="table-scroll"><table><caption>A/B measurement comparison</caption><thead><tr><th scope="col">Measurement</th><th scope="col">A</th><th scope="col">B</th></tr></thead><tbody id="comparison-table"></tbody></table></div></div></section>
+  <section class="comparison"><span class="eyebrow">03 / Compare</span><h2 id="compare-heading" tabindex="-1">Before. After. Side by side.</h2><p>{engine ? 'Capture a measurement while live, without recording or stopping. ' : 'Capture a stopped live frame or a whole-file average into A and B. '}Use the same microphone, position, gain, FFT settings and operating conditions.</p><div class="controls"><button id="save-a" type="button" disabled>Save result as A</button><button id="save-b" type="button" disabled>Save result as B</button><button id="clear-comparison" type="button" disabled>Clear A/B</button></div><p id="comparison-summary" role="status">No snapshots saved. Snapshots stay in this tab and are lost on reload.</p><slot name="comparison" /><div id="comparison-results" hidden><p class="small"><span class="key-a">Pink: A</span> · <span class="key-b">Blue: B</span> · tonal dBFS / Hz (log scale)</p><canvas id="comparison-chart" role="img" aria-label="Overlaid spectra of snapshots A and B. Differences are also listed in the comparison table."></canvas><div class="table-scroll"><table><caption>A/B measurement comparison</caption><thead><tr><th scope="col">Measurement</th><th scope="col">A</th><th scope="col">B</th></tr></thead><tbody id="comparison-table"></tbody></table></div></div></section>
   <slot name="toolbar" />
 </section>
 <script>

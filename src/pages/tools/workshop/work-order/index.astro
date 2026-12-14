@@ -8,10 +8,20 @@ const canonical = 'https://workshopgirl.com/tools/workshop/work-order/';
   <section class="workshop-card"><h2>Repair work</h2><div id="work-order-context"></div><form id="work-order-form" class="workshop-form" novalidate>
     <section class="form-section"><h2>Work order details</h2><div class="form-grid three-col"><label><span>Work order number</span><input name="number" required /></label><label><span>Date</span><input name="date" type="date" /></label><label><span>Status</span><select name="status"><option>Not started</option><option>In progress</option><option>Complete</option><option>Paused</option><option>Cancelled</option></select></label><label><span>Primary technician / assigned mechanic</span><input name="mechanic" /></label><label><span>Start time</span><input name="startTime" type="time" /></label><label><span>End time</span><input name="endTime" type="time" /></label></div><p id="work-duration"></p><label><input name="noRepairAcknowledged" type="checkbox"> No repair performed — inspection-only completion</label><label><span>Reason / inspection-only finding</span><textarea name="noRepairReason"></textarea></label></section>
     <section class="form-section"><h2>Approved work</h2><div class="workshop-row-list" id="approved-work"></div><button class="button-secondary" type="button" data-add-row="approved-work">Add approved work</button></section>
-    <section class="form-section"><h2>Actual work performed</h2><div class="workshop-row-list" id="actual-work"></div><button class="button-secondary" type="button" data-add-row="actual-work">Add actual work</button></section>
+    <section class="form-section"><h2>Actual work performed</h2><p>Link each completed task to the approved item below, or leave it as additional work. Only actual work goes to billing.</p><div class="workshop-row-list" id="actual-work"></div><button class="button-secondary" type="button" data-add-row="actual-work">Add actual work</button></section>
     <section class="form-section"><h2>Parts and materials</h2><div class="workshop-row-list" id="work-parts"></div><button class="button-secondary" type="button" data-add-row="work-part">Add part or material</button></section>
     <section class="form-section"><h2>Changes and customer approval</h2><div class="workshop-row-list" id="work-changes"></div><button class="button-secondary" type="button" data-add-row="change">Add change / approval note</button></section>
     <section class="form-section"><h2>Repair notes and sign-off</h2><div class="form-grid"><label><span>Mechanic notes</span><textarea name="mechanicNotes"></textarea></label><label><span>Repair result</span><textarea name="result"></textarea></label><label><span>Recommendations</span><textarea name="recommendations"></textarea></label><label><span>Mechanic sign-off</span><input name="signoff" /></label></div></section>
-    <p class="field-error" id="work-order-error" role="alert" hidden></p><div class="button-row"><button type="submit">Save Work Order</button></div>
+    <p id="work-dirty" role="status" hidden>Unsaved changes · Save before leaving this job.</p>
+    <p class="field-error" tabindex="-1" id="work-order-error" role="alert" hidden></p><div class="button-row"><button type="submit">Save Work Order</button></div>
   </form><div class="workflow-next" id="next-qc" hidden><h2>Work Order saved</h2><a id="continue-qc" href="#">Continue to QC &amp; Handover →</a></div></section>
+  <dialog id="unsaved-work" aria-labelledby="unsaved-title" aria-describedby="unsaved-body">
+    <h2 id="unsaved-title">Save changes to this work order?</h2>
+    <p id="unsaved-body">Your edits are only on this page. Save them in this browser before leaving.</p>
+    <div class="button-row">
+      <button type="button" data-save-leave>Save and continue</button>
+      <button type="button" class="button-secondary" data-stay autofocus>Keep editing</button>
+      <button type="button" class="button-secondary" data-discard>Discard changes</button>
+    </div>
+  </dialog>
 </WorkshopLayout>

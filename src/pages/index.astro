@@ -3,9 +3,15 @@ import DiscoveryLayout from '../components/DiscoveryLayout.astro';
 import { featuredLearning, latestContent } from '../data/home-feed.ts';
 import { availableLearnCategories } from '../data/learn.ts';
 const categories = availableLearnCategories();
+const tools = [
+  { title: 'Engine Sound Analyzer', slug: 'engine-sound-analyzer', detail: 'Compare engine sounds before and after a repair.', icon: 'M3 10v5m3-8v11m3-14v16m3-12v8m3-6v4m3-8v12m3-9v6' },
+  { title: 'Photo Measurement Lab', slug: 'photo-measurement', detail: 'Estimate dimensions from a photo and a known length.', icon: 'M3 16 16 3l5 5L8 21zM7 12l2 2m1-5 3 3m0-6 2 2' },
+  { title: 'Sound Analyzer', slug: 'sound-analyzer', detail: 'See frequencies in live audio or a local file.', icon: 'M3 12h4l3-9 4 18 3-9h4' },
+  { title: 'Speaker Sound Analyzer', slug: 'speaker-sound-analyzer', detail: 'Check the balance of bass, mids and treble.', icon: 'M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14' },
+];
 const gaId = import.meta.env.PUBLIC_GA_MEASUREMENT_ID;
 ---
-<DiscoveryLayout title="Workshop Girl | DIY Repair Guides & Workshop Tools" description="Explore DIY vehicle maintenance, woodworking and electrical tutorials. Analyze sound, measure workshop photos, and manage repair jobs in your browser." canonical="https://workshopgirl.com/" image="/images/workshop-girl/workshop-girl-hero-800.webp">
+<DiscoveryLayout title="Workshop Girl | DIY Repair Guides & Workshop Tools" description="Track repairs from check-in to handover, compare sounds and measure photos in your browser. Learn vehicle maintenance, woodworking and electrical skills." canonical="https://workshopgirl.com/" image="/images/workshop-girl/workshop-girl-hero-800.webp">
   {gaId && <script async src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}></script>}
   {gaId && <script is:inline define:vars={{ gaId }}>
     window.dataLayer = window.dataLayer || [];
@@ -19,22 +25,118 @@ const gaId = import.meta.env.PUBLIC_GA_MEASUREMENT_ID;
       allow_google_signals: false, allow_ad_personalization_signals: false,
     });
   </script>}
-  <section class="home-hero" aria-labelledby="home-title">
-    <div class="hero-copy"><div class="eyebrow">Your digital workshop companion</div><h1 id="home-title">Workshop tools and <em>DIY repair guides.</em></h1><p class="lead">Learn vehicle maintenance, woodworking and basic electrical skills. Use browser tools to analyze sound, measure a photo or manage a workshop job.</p>
-      <div class="hero-actions"><a class="action" href="/tools/engine-sound-analyzer/">Observe an engine sound</a><a class="action secondary" href="/tutorials/">Learn / fix something</a><a class="action secondary" href="/tools/workshop/vehicle-intake/">Start a Workshop Job</a></div>
+  <section class="home-hero" id="workshop" aria-labelledby="home-title">
+    <div class="hero-copy">
+      <div class="eyebrow">Workshop tools &amp; DIY guides</div>
+      <h1 id="home-title">Your daily<br /><em>workbench.</em></h1>
+      <p class="lead">Keep track of repairs from check-in to handover. Compare sounds, measure a photo or find a step-by-step guide.</p>
+      <div class="hero-actions">
+        <a class="action" href="/workshop/">Open Workshop <span aria-hidden="true">→</span></a>
+        <a href="/tools/workshop/vehicle-intake/">Start a Workshop Job</a>
+        <a href="/tools/workshop/queue/">Resume Queue</a>
+      </div>
+      <p class="privacy"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3"/></svg>Jobs stay in this browser on this device.</p>
     </div>
-    <figure class="portrait"><img src="/images/workshop-girl/workshop-girl-hero-800.webp" srcset="/images/workshop-girl/workshop-girl-hero-480.webp 480w, /images/workshop-girl/workshop-girl-hero-800.webp 800w" sizes="(max-width: 760px) 86vw, 42vw" alt="Workshop Girl in her workshop holding a wrench and toolbox" width="800" height="1200" fetchpriority="high" /><figcaption>Real machines. Real skills.</figcaption></figure>
+    <figure class="portrait">
+      <img src="/images/workshop-girl/workshop-girl-hero-800.webp" srcset="/images/workshop-girl/workshop-girl-hero-480.webp 480w, /images/workshop-girl/workshop-girl-hero-800.webp 800w" sizes="(max-width:440px) 96px, (max-width:700px) 144px, (max-width:900px) 288px, 330px" alt="Workshop Girl in her workshop holding a wrench and toolbox" width="800" height="1200" fetchpriority="high" />
+      <figcaption>Real machines. Real skills.</figcaption>
+    </figure>
   </section>
-  <section id="analyze" aria-labelledby="analyze-title"><div class="eyebrow">Listen. Compare. Investigate.</div><h2 id="analyze-title">Take a closer look at a sound.</h2><p>Browser tools for observations and comparisons. A spectrum does not identify a mechanical fault.</p><div class="card-grid analyzer-links">
-    <a class="discovery-card" href="/tools/engine-sound-analyzer/"><h3>Engine Sound Analyzer</h3><p>Engine sounds unusual? Observe peaks and compare captures with optional RPM references.</p><strong>Open Engine Sound Analyzer →</strong></a>
-    <a class="discovery-card" href="/tools/sound-analyzer/"><h3>Sound Analyzer</h3><p>Inspect a live sound or local audio file through its waveform, spectrum and spectrogram.</p><strong>Open Sound Analyzer →</strong></a>
-    <a class="discovery-card" href="/tools/speaker-sound-analyzer/"><h3>Speaker Sound Analyzer</h3><p>Explore the bass, mid and treble balance of the sound your microphone captures.</p><strong>Open Speaker Sound Analyzer →</strong></a>
-  </div><p><a href="/tools/">Explore all browser tools</a>, including the <a href="/tools/photo-measurement/">Photo Measurement Lab</a>.</p></section>
-  <section id="learn" aria-labelledby="learn-title"><div class="eyebrow">A useful skill for the next job</div><h2 id="learn-title">Learn / fix something.</h2><nav class="category-links" aria-label="Practical learning categories">{categories.map(category => <a href={'/tutorials/#' + category.id}>{category.label}</a>)}</nav><div class="card-grid learning-cards">{featuredLearning.map(item => <article class="discovery-card"><img src={item.image} alt={item.imageAlt} width="1672" height="941" loading="lazy" /><h3>{item.title}</h3><p>{item.description}</p><a href={item.slug}>Read the guide</a></article>)}</div></section>
-  <section class="workshop-entry" id="workshop" aria-labelledby="workshop-title"><div class="eyebrow">Run a workshop job</div><h2 id="workshop-title">One job. Keep it connected.</h2><p>From arrival and inspection to agreed work, QC and handover. Local records, right here in your browser.</p><div class="actions"><a class="action" href="/tools/workshop/vehicle-intake/">Start a Workshop Job</a><a class="action secondary" href="/tools/workshop/queue/">Resume Queue</a></div><div class="category-links"><a href="/workshop/">Explore Workshop</a><a href="/tools/workshop/parts-inventory/">Parts</a><a href="/tools/workshop/billing/">Billing</a><a href="/tools/workshop/service-history/">Service History</a></div></section>
-  <section id="latest" aria-labelledby="latest-title"><div class="eyebrow">Fresh from the bench and beyond</div><h2 id="latest-title">Latest from Workshop Girl.</h2><div class="card-grid">{latestContent.map(item => <article class="discovery-card"><img src={item.image} alt={item.imageAlt} width="1672" height="941" loading="lazy" /><p class="eyebrow">{item.kind}</p><h3>{item.title}</h3><time datetime={item.publishedAt}>{item.published}</time><p>{item.excerpt}</p><a href={item.slug}>{item.actionLabel}</a></article>)}</div><p><a href="/stories/">More stories and projects</a> · <a href="/tutorials/">All learning guides</a></p></section>
+  <section id="analyze" aria-labelledby="analyze-title">
+    <div class="section-heading"><h2 id="analyze-title">Measure &amp; compare</h2><a href="/tools/">All tools <span aria-hidden="true">→</span></a></div>
+    <div class="analyzer-links">
+      {tools.map(tool => <a href={'/tools/' + tool.slug + '/'}>
+        <svg viewBox="0 0 24 24" width="29" height="29" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" fill="none" aria-hidden="true"><path d={tool.icon}/></svg>
+        <h3>{tool.title}</h3><p>{tool.detail}</p><span aria-hidden="true">↗</span>
+      </a>)}
+    </div>
+    <p class="hint">Audio tools show what your microphone captures. A spectrum cannot diagnose a fault.</p>
+  </section>
+  <nav class="operations" aria-label="Workshop shortcuts">
+    <strong>Workshop shortcuts</strong>
+    <a href="/tools/workshop/parts-inventory/">Parts</a>
+    <a href="/tools/workshop/procurement/">Procurement</a>
+    <a href="/tools/workshop/billing/">Billing</a>
+    <a href="/tools/workshop/service-history/">Service History</a>
+  </nav>
+  <section id="learn" aria-labelledby="learn-title"><div class="eyebrow">Learn by doing</div><h2 id="learn-title">Guides for your next job.</h2><nav class="category-links" aria-label="Practical learning categories">{categories.map(category => <a href={'/tutorials/#' + category.id}>{category.label}</a>)}</nav><div class="card-grid learning-cards">{featuredLearning.map(item => <article class="discovery-card"><img src={item.image} alt={item.imageAlt} width="1672" height="941" loading="lazy" /><h3>{item.title}</h3><p>{item.description}</p><a href={item.slug}>Read the guide →</a></article>)}</div></section>
+  <section id="latest" aria-labelledby="latest-title"><div class="eyebrow">Projects & stories</div><h2 id="latest-title">From the workshop.</h2><div class="card-grid">{latestContent.map(item => <article class="discovery-card"><img src={item.image} alt={item.imageAlt} width="1672" height="941" loading="lazy" /><p class="eyebrow">{item.kind}</p><h3>{item.title}</h3><time datetime={item.publishedAt}>{item.published}</time><a href={item.slug}>{item.actionLabel}</a></article>)}</div><p><a href="/stories/">More stories and projects</a> · <a href="/tutorials/">All learning guides</a></p></section>
 </DiscoveryLayout>
 <style>
-  .home-hero{display:grid;grid-template-columns:1.15fr .85fr;align-items:center;gap:30px;margin-top:0}.hero-copy{min-width:0}.home-hero h1{font-size:clamp(3.2rem,5.5vw,5.8rem);letter-spacing:-.065em}.home-hero em{color:#ab2457;font-style:normal}.hero-actions{display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin-top:24px}.portrait{margin:0;position:relative}.portrait img{display:block;width:100%;height:auto;aspect-ratio:2/3;object-fit:contain;border-radius:100px 100px 6px 6px}.portrait figcaption{position:absolute;bottom:22px;right:12px;background:var(--soft);padding:14px;transform:rotate(-4deg);font-family:'Space Grotesk',sans-serif;font-weight:700}.analyzer-links a{text-decoration:none}.analyzer-links a:hover{border-color:#ab2457}.learning-cards{margin-top:24px}.workshop-entry{padding:30px;background:#fffaf4;border-top:3px solid var(--orange)}
-  @media(max-width:760px){.home-hero{grid-template-columns:1fr;gap:26px}.home-hero h1{font-size:clamp(3rem,12vw,4.5rem)}.hero-actions{align-items:stretch}.portrait{max-width:320px;width:100%;margin:auto}.portrait img{height:auto;border-radius:65px 65px 6px 6px}.portrait figcaption{font-size:.9rem;bottom:15px}.workshop-entry{padding:22px}.category-links{gap:10px}.category-links a{font-size:.9rem}}
+  .home-hero { display:grid;grid-template-columns:1.5fr 1fr;gap:5%;align-items:center;margin:0 auto 44px }
+  .home-hero .eyebrow {display:flex;align-items:center;gap:12px}
+  .home-hero .eyebrow:before {content:"";width:28px;height:2px;background:currentColor}
+  .home-hero h1 {font-size:clamp(3.4rem,7.7vw,6rem);line-height:.96;letter-spacing:-.075em;margin:24px 0}
+  .home-hero em {color:#ab2457;font-style:normal}
+  .lead {max-width:46ch;font-size:1.15rem;margin:0}
+  .hero-actions,.operations,.section-heading {display:flex;align-items:center;flex-wrap:wrap;gap:8px 22px}
+  .hero-actions {margin-top:26px}
+  .hero-actions a,.operations a,.section-heading a {display:inline-flex;align-items:center;min-height:46px;text-decoration:underline;text-underline-offset:5px;font-weight:700;font-size:.94rem}
+  .hero-actions .action {gap:18px;padding:12px 22px;min-height:54px;text-decoration:none;border-radius:9px;font-size:1rem}
+  .hero-actions .action span {font-size:1.3rem}
+  .hero-actions a:not(.action):hover,.operations a:hover,.section-heading a:hover {color:#ab2457}
+  .privacy,.hint {font-size:.86rem;color:#655f59;margin:14px 0 0}
+  .privacy {display:flex;gap:7px;align-items:center}
+  .privacy svg {flex:none}
+  .portrait {margin:0 auto;position:relative;width:100%;max-width:330px}
+  .portrait img {display:block;width:100%;height:auto;object-fit:contain;border-radius:80px 80px 12px 12px}
+  figcaption {position:absolute;bottom:20px;right:-18px;transform:rotate(-4deg);font:700 .95rem 'Space Grotesk',sans-serif;padding:11px 16px;background:#fffaf4;box-shadow:0 4px 14px #3b24131a}
+  .section-heading {justify-content:space-between;margin-bottom:16px}
+  .section-heading a {gap:6px}
+  h2 {font-size:clamp(1.9rem,3vw,2.35rem);margin:14px 0 22px}
+  .section-heading h2 {margin:0}
+  .analyzer-links {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+  .analyzer-links a {display:grid;position:relative;align-content:start;text-decoration:none;padding:22px;background:var(--soft);border:1px solid var(--line);border-radius:14px}
+  .analyzer-links a:hover {border-color:#ab2457;background:white}
+  .analyzer-links svg {color:#ab2457}
+  .analyzer-links span {position:absolute;right:20px;top:20px;font-size:1.2rem}
+  .analyzer-links h3 {font-size:1.18rem;line-height:1.2;letter-spacing:-.035em;margin:18px 0 8px}
+  .analyzer-links p {font-size:.94rem;line-height:1.5;margin:0}
+  .operations {border-block:1px solid var(--line);padding:12px 0;gap:4px 24px}
+  .operations strong {margin-right:auto}
+  .learning-cards {margin-top:24px}
+  .discovery-card {border-radius:12px;padding:14px 14px 20px}
+  .discovery-card img {border-radius:8px}
+  .discovery-card h3 {font-size:1.2rem;letter-spacing:-.03em}
+  #latest time {display:block;margin-bottom:10px}
+  #latest .eyebrow {color:#ab2457;font-size:.8rem}
+  @media(max-width:1050px){
+    .analyzer-links {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .hero-actions .action {width:100%}
+    .hero-actions {max-width:360px;justify-content:space-between;gap:4px 10px}
+    .privacy {margin-top:4px}
+    .home-hero h1 {font-size:clamp(3rem,7.7vw,5rem)}
+    .lead {font-size:1.05rem}
+  }
+  @media(max-width:700px){
+    .home-hero {grid-template-columns:minmax(0,1fr) 25%;gap:0 10px;margin-bottom:34px}
+    .hero-copy {display:contents}
+    .home-hero .eyebrow {grid-column:1/-1;margin-bottom:14px;font-size:.7rem}
+    .home-hero h1 {font-size:clamp(2.18rem,10.5vw,4rem);line-height:1.04;margin:0}
+    .portrait {grid-column:2;grid-row:2}
+    .portrait img {border-radius:35px 35px 6px 6px}
+    figcaption {display:none}
+    .lead,.hero-actions,.privacy {grid-column:1/-1}
+    .lead {margin-top:14px;font-size:1rem;line-height:1.5}
+    .hero-actions {margin-top:18px;width:100%;max-width:none}
+    .hero-actions a {font-size:.88rem}
+    .privacy {font-size:.78rem}
+    .section-heading {gap:6px}
+    .section-heading h2 {font-size:1.5rem}
+    .section-heading a {font-size:.85rem}
+    .analyzer-links {grid-template-columns:1fr;gap:9px}
+    .analyzer-links a {grid-template-columns:30px minmax(0,1fr);gap:5px 13px;padding:15px 34px 15px 14px}
+    .analyzer-links svg {grid-row:1/3;width:25px}
+    .analyzer-links h3 {margin:0;font-size:1.12rem}
+    .analyzer-links p {font-size:.875rem}
+    .analyzer-links span {right:12px;top:12px}
+    .operations {gap:0 18px}
+    .operations strong {width:100%;margin-bottom:5px}
+    .operations a {font-size:.9rem}
+    #latest .discovery-card {display:grid;grid-template-columns:28% 1fr;gap:5px 12px;padding:14px}
+    #latest .discovery-card img {grid-row:1/5}
+    #latest .discovery-card :is(h3,p,time){margin:0}
+    #latest .discovery-card h3 {font-size:1.05rem}
+  }
+  @media(max-width:355px){.hero-actions a:not(.action){font-size:.8rem}.privacy{font-size:.73rem}}
 </style>
